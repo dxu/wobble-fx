@@ -20,7 +20,7 @@ On a keyboard, select the picture first. The arrow keys then orbit, Space makes 
 - **Transparency and absorption**. The first reveals the bed. The second attenuates red more strongly than green or blue with distance through water. Try looking straight down.
 - **Reflections and Fresnel**. A mirrored camera draws the forest and ball into a texture. Fresnel gives that texture more weight near grazing angles. Compare Shoreline with Overhead.
 - **Waves and refraction**. Moving vertices give crests a silhouette. The slopes distort the reflection and shift the sample of the underwater scene. Switch off refraction while tapping the pond.
-- **Caustics**. The bright paths on the rocks follow the warped edges of moving Voronoi cells. This approximates focused light without tracing rays through every wave.
+- **Caustics**. The bright net on the rocks follows the warped edges of moving Voronoi cells, a cheap stand-in for sunlight focused by small ripples. Splashes and the ball's wake focus the light for real. The demo bends a ray of sun at every cell of the wave grid and adds up where the light lands. Tap the pond from Overhead to send out rings.
 - **Fine ripples and sunlight**. Surface angles vary at a smaller scale than the wave grid. The fine detail includes the curved waterline around the ball. Sunlight adds glints and shafts through the trees.
 - **Foam and spray**. Foam follows aerated water. Spray includes both the rising sheet and the droplets that separate from it. Tap again after switching each layer.
 
@@ -30,7 +30,7 @@ Fresnel affects reflections. Absorption, refraction and caustics affect the view
 
 The pond uses a 481 × 481 grid of water heights. A splash pushes some cells down and lifts their neighbors. Each cell keeps moving according to its previous velocity and the height difference with its eight neighbors. The simulation takes two wave steps per tick at 60 ticks per second.
 
-On supported hardware, Three.js runs the wave calculation on the GPU. JavaScript updates a matching grid around the pond so the ball and spray can sample the water height without waiting for a GPU readback. To run the full simulation in JavaScript, open [the CPU version](https://dxu.github.io/wobble-fx/realistic-water/?solver=cpu) or append `?solver=cpu` locally.
+On supported hardware, Three.js runs the wave calculation on the GPU. JavaScript updates a matching grid around the pond so the ball and spray can sample the water height without waiting for a GPU readback. To run the full simulation in JavaScript, open [the CPU version](https://dxu.github.io/wobble-fx/realistic-water/?solver=cpu) or append `?solver=cpu` locally. That version leaves out the rings of light under a splash.
 
 ## Where to start in the code
 
@@ -40,6 +40,7 @@ On supported hardware, Three.js runs the wave calculation on the GPU. JavaScript
 | [main.mjs](docs/main.mjs) | Scene, camera, floating ball, controls and simulation clock |
 | [pond.mjs](docs/pond.mjs) | Water geometry, reflection camera, color, depth, surface lighting and composition |
 | [waves.js](docs/waves.js), [wave-grid.mjs](docs/wave-grid.mjs) | Height grid, moving contacts and GPU simulation |
+| [wave-light.mjs](docs/wave-light.mjs) | Sunlight that splashes and wakes focus on the bed |
 | [sheets.mjs](docs/sheets.mjs), [spray.mjs](docs/spray.mjs) | Breaking sheet geometry, droplet motion and impacts |
 | [land.mjs](docs/land.mjs), [trees.mjs](docs/trees.mjs), [undergrowth.mjs](docs/undergrowth.mjs) | Scanned and procedurally placed scenery |
 
@@ -57,7 +58,7 @@ Then open [127.0.0.1:8000](http://127.0.0.1:8000/). The demo is plain JavaScript
 
 ## Credits
 
-The example bundles [Three.js and its addons](docs/vendor/THREE-LICENSE.txt). The scanned models were simplified and packed ahead of time with [meshoptimizer](https://github.com/zeux/meshoptimizer) by Arseny Kapoulkine, and the page unpacks them with its decoder ([MIT](docs/vendor/MESHOPT-LICENSE.txt)). The water shader's random numbers come from [Hash without Sine](https://www.shadertoy.com/view/4djSRW) by David Hoskins ([MIT](docs/vendor/HASH-LICENSE.txt)). The layers, arrow and source icons are from [Feather](https://feathericons.com/) by Cole Bemis ([MIT](docs/vendor/FEATHER-LICENSE.txt)).
+The example bundles [Three.js and its addons](docs/vendor/THREE-LICENSE.txt). The scanned models were simplified and packed ahead of time with [meshoptimizer](https://github.com/zeux/meshoptimizer) by Arseny Kapoulkine, and the page unpacks them with its decoder ([MIT](docs/vendor/MESHOPT-LICENSE.txt)). The water shader's random numbers come from [Hash without Sine](https://www.shadertoy.com/view/4djSRW) by David Hoskins ([MIT](docs/vendor/HASH-LICENSE.txt)). The rings of light under a splash follow the two-pass method in [Fast Real-time Caustics from Height Fields](https://www.cemyuksel.com/research/heightfield_caustics/) by Cem Yuksel and John Keyser (2009). The layers, arrow and source icons are from [Feather](https://feathericons.com/) by Cole Bemis ([MIT](docs/vendor/FEATHER-LICENSE.txt)).
 
 The forest lighting is [Mossy Forest by Greg Zaal](https://polyhaven.com/a/mossy_forest). Close trees use parts of [Fir Tree 01](https://polyhaven.com/a/fir_tree_01), [Bark Brown 02](https://polyhaven.com/a/bark_brown_02) and an [Island Tree 01](https://polyhaven.com/a/island_tree_01) leaf atlas. The remaining [Poly Haven](https://polyhaven.com/) terrain, foliage and stone scans are named by asset ID in `docs/assets/`. The striped ball is drawn at runtime.
 
