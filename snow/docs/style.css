@@ -1,0 +1,205 @@
+:root {
+  color-scheme: dark;
+  --edge: clamp(20px, 2.7vw, 44px);
+  --side: max(var(--edge), env(safe-area-inset-right));
+  --top: max(var(--edge), env(safe-area-inset-top));
+  --bottom: max(22px, env(safe-area-inset-bottom));
+  --paper: #f6faf3;
+  --mint: #a1efd6;
+  --ink: #0a1a2e;
+  --panel: rgba(7, 19, 36, .92);
+  --rule: #d5ffeb32;
+  --hit: 44px;
+  --row: clamp(29px, 3.7dvh, 40px);
+  /* Height of the footer below the light buttons, with a gap. */
+  --foot: 64px;
+  --quick: .16s;
+  --open: .26s cubic-bezier(.22,.8,.24,1);
+}
+* { box-sizing: border-box }
+body, main, canvas { margin: 0; width: 100%; height: 100dvh; overflow: hidden }
+body { background: #0a1424; color: var(--paper); font: 500 15px/1.35 "Helvetica Neue", Arial, sans-serif }
+canvas { display: block; touch-action: none; cursor: crosshair; outline-offset: -4px }
+button, a, label { cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation }
+button, a { display: inline-flex; align-items: center; justify-content: center; min-height: var(--hit); gap: 9px; background: none; font: inherit; color: inherit; text-decoration: none; border: 0; border-radius: 40px; padding: 0 12px; transition: color var(--quick), background var(--quick), transform var(--quick) }
+button:active, a:active { transform: scale(.97) }
+:focus-visible, label:has(:focus-visible) { outline: 3px solid #ffe5a3; outline-offset: 2px }
+svg { width: 18px; height: 18px; flex: none }
+svg:not([fill]) { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round }
+#status { position: absolute; inset: 0; padding: 28px; display: grid; place-content: center; text-align: center; color: #def3e9 }
+#status:not(.failed)::before { content: ''; width: 26px; height: 26px; margin: 0 auto 18px; border-radius: 50%; border: 2px solid var(--rule); border-top-color: var(--mint); animation: spin .9s linear infinite }
+@keyframes spin { to { transform: rotate(360deg) } }
+#interface, #status[hidden] { display: none }
+.ready #interface { display: block; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse 560px 240px at left top, #050d1f99, transparent), linear-gradient(transparent calc(100% - 145px), #050d1fb8); user-select: none }
+#interface :is(button, a, aside, nav) { pointer-events: auto }
+header { position: absolute; top: var(--top); left: max(var(--edge), env(safe-area-inset-left)); right: 306px; text-shadow: 0 1px 9px #000a0fcc }
+.heading { display: flex; gap: 12px; align-items: center }
+#mark { width: 40px; height: 40px; stroke-width: 1.5; color: var(--paper) }
+.accent { stroke: var(--mint) }
+h1 { margin: 0; font-size: clamp(32px, 2.7vw, 44px); line-height: 1.12; letter-spacing: -.048em; font-weight: 600 }
+#description { margin: 8px 0 18px; font-size: 15px; letter-spacing: -.01em; text-wrap: balance; line-height: 1.4 }
+#description span + span::before { content: ' · ' }
+#play { background: var(--paper); color: var(--ink); padding: 0 19px; font-weight: 600; font-size: 14px; letter-spacing: -.012em; box-shadow: 0 2px 8px #010f1829 }
+#play svg { fill: currentColor; stroke: none; width: 15px }
+#play-icon { fill-rule: evenodd }
+aside, nav { background: var(--panel); border: 1px solid var(--rule); border-radius: 40px }
+aside { position: absolute; top: var(--top); right: var(--side); width: 125px; overflow: hidden; transition: width var(--open), border-radius var(--open) }
+aside.open { width: 278px; border-radius: 21px }
+#panel-head { display: flex; justify-content: space-between; align-items: center; padding: 2px 4px }
+#expand { padding: 0 10px; gap: 9px; font-size: 16px; font-weight: 600; letter-spacing: -.02em }
+#expand svg:first-child { width: 20px; height: 20px }
+#chevron { width: 15px; color: #d7e6df; transition: transform var(--open) }
+.open #chevron { transform: rotate(180deg) }
+#all { display: none; font-size: 13px; color: var(--mint); white-space: nowrap; padding-inline: 13px }
+.open #all { display: flex }
+#layers { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows var(--open), opacity var(--quick); width: 276px }
+.open #layers { grid-template-rows: 1fr; opacity: 1 }
+#layers > div { min-height: 0; max-height: calc(100dvh - var(--top) - var(--bottom) - 108px); overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--mint) transparent }
+#rows::before { content: ''; display: block; border-top: 1px solid var(--rule); margin: 0 16px 6px }
+#rows::after { content: ''; display: block; height: 9px }
+label { display: flex; white-space: nowrap; margin: 0 7px; padding: 0 11px; gap: 13px; min-height: var(--row); align-items: center; border-radius: 10px; font-size: 15px; letter-spacing: -.012em; transition: color var(--quick), background var(--quick) }
+label svg { width: 21px; height: 21px; stroke-width: 1.55 }
+label:has(input:not(:checked)) { color: #b3c4ca }
+label:has(input:not(:checked)) .accent { stroke: currentColor }
+label.current { background: #a6f6d623 }
+input { appearance: none; outline: none !important; margin: 0 0 0 auto; border-radius: 20px; background: #496663; width: 32px; height: 19px; padding: 3px; transition: background var(--quick); cursor: inherit }
+input::before { content: ''; display: block; height: 13px; width: 13px; border-radius: 50%; background: var(--paper); transition: transform var(--quick), background var(--quick) }
+input:checked { background: var(--mint) }
+input:checked::before { background: var(--ink); transform: translateX(13px) }
+#lights { position: absolute; bottom: calc(var(--bottom) + var(--foot)); left: 50%; transform: translateX(-50%); display: flex; max-width: calc(100% - 2*var(--edge)); padding: 5px; overflow-x: auto; overscroll-behavior: contain; scrollbar-width: none; pointer-events: auto; background: var(--panel); border: 1px solid var(--rule); border-radius: 24px }
+#lights button { flex: none; flex-direction: column; gap: 7px; min-width: 76px; padding: 8px 6px; border-radius: 18px; font-size: 12px; line-height: 1; white-space: nowrap; color: #b6c5cd }
+/* Each button shows its light: the sky above, the sun's color on the snow below. */
+#lights button::before { content: ''; width: 36px; height: 36px; border-radius: 50%; background: linear-gradient(var(--sky) 52%, var(--snow) 0); box-shadow: 0 0 0 1px #ffffff59 }
+#golden-hour { --sky: #7f8fc4; --snow: #ffdcae }
+#noon { --sky: #3f7fc9; --snow: #ffffff }
+#sunset { --sky: #6d5f94; --snow: #f2a071 }
+#moonlight { --sky: #0b1a40; --snow: #7d93c0 }
+#whiteout { --sky: #a9b3bd; --snow: #dfe5ea }
+#lights button[aria-pressed=true] { color: var(--paper) }
+#lights button[aria-pressed=true]::before { box-shadow: 0 0 0 2px var(--ink), 0 0 0 4px var(--mint) }
+footer { position: absolute; bottom: var(--bottom); left: max(var(--edge),env(safe-area-inset-left)); right: var(--side); display: grid; grid-template-columns: 1fr auto 1fr; align-items: center }
+footer a { justify-self: start; font-size: 14px; padding-inline: 0; font-weight: 500; text-shadow: 0 1px 3px #01121a }
+footer a:last-child { justify-self: end }
+footer a:first-child svg { width: 15px }
+nav { display: flex; padding: 4px; gap: 2px; font-size: 14px }
+nav button { padding: 0 17px; white-space: nowrap }
+nav button[aria-pressed=true] { background: var(--paper); color: var(--ink) }
+@media (hover: hover) {
+  #play:hover { background: var(--mint) }
+  nav button:not([aria-pressed=true]):hover, #lights button:hover, label:hover { background: #d5ffeb1c }
+  a:hover, #expand:hover { color: var(--mint) }
+  #all:hover { color: white; text-decoration: underline }
+}
+@media (pointer: coarse) { :root { --row: 46px } }
+@media (max-width: 800px), (max-height: 560px) {
+  :root { --edge: 16px; --bottom: max(13px,env(safe-area-inset-bottom)) }
+  header { right: calc(var(--side) + 130px) }
+  .heading { min-height: 48px; gap: 8px }
+  h1 { font-size: 26px }
+  #mark { width: 31px; height: 31px }
+  /* Always two rows tall, so the buttons under it stay put while the breakdown runs. */
+  #description { font-size: 14px; margin: 2px 0 13px; max-width: 330px; min-height: 2.8em }
+  #description span { display: block }
+  #description span + span::before { content: none }
+  aside { z-index: 1 }
+  nav button { padding: 0 11px; font-size: 13px }
+}
+@media (min-width: 666px) and (max-width: 1240px) {
+  /* Center the light buttons in the space beside the open panel. */
+  #lights { transition: left var(--open) }
+  main:has(aside.open) #lights { left: calc((100% - 278px - var(--side))/2); max-width: calc(100% - 278px - var(--side) - 2*var(--edge)) }
+}
+@media (max-width: 665px) {
+  :root { --foot: 108px }
+  #lights button { min-width: 66px }
+  footer { bottom: var(--bottom); display: flex; justify-content: space-between; flex-wrap: wrap; row-gap: 6px }
+  nav { order: -1; margin: 0 calc((100% - 322px)/2); width: 322px }
+  nav button { flex: 1; padding: 0 6px }
+  header { right: var(--side) }
+  .heading { margin-right: 125px }
+  #description { margin-top: 7px }
+  footer a { font-size: 13px }
+  .ready #interface { background: linear-gradient(#04131adb, transparent 210px), linear-gradient(transparent calc(100% - 168px), #020a0fc9) }
+}
+@media (max-width: 386px) {
+  #mark { display: none }
+  h1 { font-size: 23px }
+}
+@media (max-height: 480px) {
+  :root { --foot: 52px }
+  main:has(aside.open) #lights { left: var(--edge); transform: none; max-width: calc(100% - 278px - 3*var(--edge)) }
+  main:has(aside.open) footer { right: calc(278px + 2*var(--edge)) }
+  #lights button { gap: 4px; padding-block: 5px }
+  #lights button::before { width: 26px; height: 26px }
+  #description { margin: 0 0 6px }
+  #layers > div { max-height: calc(100dvh - var(--top) - var(--bottom) - 52px) }
+  footer { flex-wrap: nowrap; gap: 0; display: flex; justify-content: space-between }
+  nav { order: initial; margin: 0; width: auto }
+  footer a { min-width: 44px }
+  footer a span { display: none }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important }
+}
+label:has(input:disabled) { color: #93a5ac; cursor: help }
+label:has(input:disabled) .accent { stroke: currentColor }
+input:disabled { background: #48605b; cursor: help }
+input:checked:disabled::before { background: #a5bdb4 }
+@media (max-width: 665px) and (min-height: 481px) {
+  /* Keep the ball in view while changing layers. */
+  aside, aside.open { display: contents }
+  #panel-head { display: contents }
+  #expand {
+    position: absolute; right: var(--side); top: var(--top);
+    background: var(--panel); border: 1px solid var(--rule); padding: 0 13px;
+    height: 48px; font-size: 15px;
+  }
+  #layers {
+    position: absolute; width: auto; bottom: var(--bottom); left: var(--edge); right: var(--side);
+    opacity: 0; transform: translateY(12px); background: var(--panel); border-radius: 20px;
+    pointer-events: none; transition: opacity var(--quick), transform var(--open);
+  }
+  aside.open #layers { opacity: 1; transform: none; pointer-events: auto }
+  #rows {
+    display: grid; grid-template-columns: repeat(2,minmax(0,1fr));
+    padding: 0; border-radius: inherit
+  }
+  .open #rows { padding: 7px }
+  #layers > div { max-height: min(62dvh, 472px) }
+  #rows::before, #rows::after, label svg { display: none }
+  label { margin: 0; min-height: 44px; padding: 0 9px; gap: 4px; font-size: 14px; line-height: 1.15; white-space: normal }
+  input { flex: none }
+  #all { min-height: 44px; padding: 0 9px; font-size: 14px; justify-content: start }
+  main:has(aside.open) :is(footer, #lights) { visibility: hidden }
+}
+@media (max-width: 364px) {
+  :root { --edge: 10px }
+  label { font-size: 13px; padding: 0 5px }
+  #expand { font-size: 14px; gap: 6px }
+}
+
+/* The weather sits under the switches: what it is on the left, how much on the right. */
+#weather { padding: 8px 18px 14px; border-top: 1px solid var(--rule); display: grid; grid-template-columns: auto 1fr; gap: 0 16px; align-items: center }
+#weather h2 { grid-column: 1 / -1; margin: 0; font-size: 13px; font-weight: 500; line-height: 30px; color: #b3c4ca }
+#weather label { display: contents }
+#weather label span { font-size: 15px; letter-spacing: -.012em; line-height: 34px }
+#weather input { width: 100%; height: 34px; margin: 0; padding: 0; background: none; touch-action: none }
+#weather input::before { content: none }
+#weather input::-webkit-slider-runnable-track { height: 4px; border-radius: 4px; background: linear-gradient(90deg, var(--mint) var(--fill, 50%), #496663 var(--fill, 50%)) }
+#weather input::-webkit-slider-thumb { appearance: none; width: 18px; height: 18px; margin-top: -7px; border-radius: 50%; background: var(--paper); box-shadow: 0 1px 4px #00080c80 }
+#weather input::-moz-range-track { height: 4px; border-radius: 4px; background: #496663 }
+#weather input::-moz-range-progress { height: 4px; border-radius: 4px; background: var(--mint) }
+#weather input::-moz-range-thumb { width: 18px; height: 18px; border: 0; border-radius: 50%; background: var(--paper) }
+#weather input:focus-visible { outline: 3px solid #ffe5a3 !important; outline-offset: 2px; border-radius: 10px }
+.actions { display: flex; flex-wrap: wrap; gap: 8px }
+#fresh { background: var(--panel); border: 1px solid var(--rule); padding: 0 17px; font-weight: 600; font-size: 14px; letter-spacing: -.012em }
+@media (hover: hover) { #fresh:hover { background: #17343e } }
+#rows h2 { margin: 9px 18px 1px; font-size: 13px; font-weight: 500; color: #b3c4ca; line-height: 20px }
+#rows h2:first-child { margin-top: 2px }
+@media (pointer: coarse) { #weather input, #weather label span { height: 44px; line-height: 44px } }
+@media (max-width: 665px) and (min-height: 481px) {
+  #rows h2 { display: none }
+  #weather { padding: 3px 16px 7px }
+  #weather input, #weather label span { height: 40px; line-height: 40px }
+  #weather h2 { display: none }
+}

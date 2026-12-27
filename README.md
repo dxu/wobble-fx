@@ -9,6 +9,10 @@ Interactive breakdowns of game effects, by [@wobsobby](https://x.com/wobsobby). 
 <td><b><a href="realistic-water">Realistic water</a></b><br>A flat blue surface becomes a forest pond<br><br><a href="https://x.com/wobsobby/status/2135856472932368562">Video</a> · <a href="https://dxu.github.io/wobble-fx/realistic-water/">Demo</a> · <a href="realistic-water">Source</a></td>
 </tr>
 <tr>
+<td width="340"><a href="https://dxu.github.io/wobble-fx/snow/"><img src="snow/cover.jpg" width="320" alt="Snow"></a></td>
+<td><b><a href="snow">Snow</a></b><br>A white floor becomes powder that sparkles and holds tracks<br><br><a href="https://dxu.github.io/wobble-fx/snow/">Demo</a> · <a href="snow">Source</a></td>
+</tr>
+<tr>
 <td width="340"><a href="https://dxu.github.io/wobble-fx/stylized-water/"><img src="stylized-water/cover.jpg" width="320" alt="Stylized water"></a></td>
 <td><b><a href="stylized-water">Stylized water</a></b><br>One water shader becomes nine looks, from a woodblock print to lava<br><br><a href="https://x.com/wobsobby/status/2136602682790215971">Video</a> · <a href="https://dxu.github.io/wobble-fx/stylized-water/">Demo</a> · <a href="stylized-water">Source</a></td>
 </tr>
