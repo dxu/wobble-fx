@@ -2,6 +2,8 @@
 
 Interactive breakdowns of game effects, by [@wobsobby](https://x.com/wobsobby). Each lab takes one effect apart in a scene you can play with. The source is here for you and your agents to use.
 
+These are all free. If one of them helped you, **please consider [sponsoring me](https://github.com/sponsors/dxu)** so I can make the next one!
+
 <!-- labs -->
 <table>
 <tr>
