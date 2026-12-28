@@ -2,7 +2,7 @@
 
 [![A striped ball ploughs through deep powder in a spruce clearing, with the low sun behind it](cover.jpg)](https://dxu.github.io/wobble-fx/snow/)
 
-**[Open the demo](https://dxu.github.io/wobble-fx/snow/)**
+**[Open the demo](https://dxu.github.io/wobble-fx/snow/)** or [watch the video](https://x.com/wobsobby/status/2137306964044697632).
 
 This interactive Three.js clearing is a flat white floor under twelve layers. Together they turn it into powder that sparkles, holds your footprints and fills back in. When you switch a layer, the change spreads over the ground as a ring, so you see before and after side by side.
 

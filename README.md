@@ -10,7 +10,7 @@ Interactive breakdowns of game effects, by [@wobsobby](https://x.com/wobsobby). 
 </tr>
 <tr>
 <td width="340"><a href="https://dxu.github.io/wobble-fx/snow/"><img src="snow/cover.jpg" width="320" alt="Snow"></a></td>
-<td><b><a href="snow">Snow</a></b><br>A white floor becomes powder that sparkles and holds tracks<br><br><a href="https://dxu.github.io/wobble-fx/snow/">Demo</a> · <a href="snow">Source</a></td>
+<td><b><a href="snow">Snow</a></b><br>A white floor becomes powder that sparkles and holds tracks<br><br><a href="https://x.com/wobsobby/status/2137306964044697632">Video</a> · <a href="https://dxu.github.io/wobble-fx/snow/">Demo</a> · <a href="snow">Source</a></td>
 </tr>
 <tr>
 <td width="340"><a href="https://dxu.github.io/wobble-fx/stylized-water/"><img src="stylized-water/cover.jpg" width="320" alt="Stylized water"></a></td>
