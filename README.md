@@ -19,6 +19,8 @@ Interactive breakdowns of game effects, by [@wobsobby](https://x.com/wobsobby). 
 </table>
 <!-- /labs -->
 
+These are all free. If one of them helped you, you can [sponsor me](https://github.com/sponsors/dxu) and help me make the next one.
+
 This repo used to be called `water-shader-lab`. That lab is now [realistic-water](realistic-water).
 
 ## Run a lab on your computer
