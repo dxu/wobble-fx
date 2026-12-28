@@ -1,3 +1,5 @@
 dist/
 .DS_Store
 site/
+AGENTS.md
+CLAUDE.md
