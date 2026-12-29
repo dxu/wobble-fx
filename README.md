@@ -12,7 +12,7 @@ These are all free. If one of them helped you, **please consider [sponsoring me]
 </tr>
 <tr>
 <td width="340"><a href="https://dxu.github.io/wobble-fx/fireworks/"><img src="fireworks/cover.jpg" width="320" alt="Fireworks"></a></td>
-<td><b><a href="fireworks">Fireworks</a></b><br>White dots become fireworks that light up the Golden Gate Bridge<br><br><a href="https://dxu.github.io/wobble-fx/fireworks/">Demo</a> · <a href="fireworks">Source</a></td>
+<td><b><a href="fireworks">Fireworks</a></b><br>White dots become fireworks that light up the Golden Gate Bridge<br><br><a href="https://x.com/wobsobby/status/2138032689106313654">Video</a> · <a href="https://dxu.github.io/wobble-fx/fireworks/">Demo</a> · <a href="fireworks">Source</a></td>
 </tr>
 <tr>
 <td width="340"><a href="https://dxu.github.io/wobble-fx/snow/"><img src="snow/cover.jpg" width="320" alt="Snow"></a></td>

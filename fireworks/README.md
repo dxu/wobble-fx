@@ -2,7 +2,7 @@
 
 [![A gold and a blue firework over the Golden Gate Bridge at night, with San Francisco behind it](cover.jpg)](https://dxu.github.io/wobble-fx/fireworks/)
 
-**[Open the demo](https://dxu.github.io/wobble-fx/fireworks/)**
+**[Open the demo](https://dxu.github.io/wobble-fx/fireworks/)** or [watch the video](https://x.com/wobsobby/status/2138032689106313654).
 
 This interactive Three.js sky is a ball of white dots under twelve layers. Together they turn it into shells that burst, droop, glitter and crackle over the Golden Gate Bridge, and light up everything below them. When you switch a layer, the change spreads from the latest burst as a ring, so you see before and after side by side.
 
