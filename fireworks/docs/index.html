@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Fireworks · A breakdown by wobsobby</title>
+  <meta name="theme-color" content="#080a12">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+  <script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/addons/"}}</script>
+</head>
+<body>
+  <main>
+    <canvas tabindex="0" aria-label="Fireworks over a bay with a lit bridge and a city at night. Tap the sky to launch a shell there, or drag for a whole row. Arrow keys look around. Space launches a shell."></canvas>
+    <div id="status" role="status">Loading the barge</div>
+    <div id="interface">
+      <header>
+        <div id="caption" aria-live="polite" aria-atomic="true">
+          <div class="heading">
+            <svg id="mark" aria-hidden="true" viewBox="0 0 24 24"></svg>
+            <h1></h1>
+          </div>
+          <p id="description"></p>
+        </div>
+        <div class="actions">
+          <button type="button" id="play">
+            <svg aria-hidden="true" viewBox="0 0 20 20"><path id="play-icon" d="M5 2.8Q5 1 7 2L18 9Q19 10 18 11L7 18Q5 19 5 17Z"/></svg>
+            <span>Play breakdown</span>
+          </button>
+          <button type="button" id="finale">Finale</button>
+        </div>
+      </header>
+      <aside aria-label="Firework layers">
+        <div id="panel-head">
+          <button type="button" id="expand" aria-expanded="false" aria-controls="layers">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></svg>
+            Layers
+            <svg id="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+          <button type="button" id="all">Hide all</button>
+        </div>
+        <div id="layers" inert>
+          <div>
+            <div id="rows"></div>
+            <div id="extras">
+              <label for="time">Time</label>
+              <div><input type="range" id="time" min="-1" max="1" step=".05" value="1"><p aria-hidden="true"><span>Rewind</span><span>Freeze</span><span>Live</span></p></div>
+              <form id="name">
+                <input type="text" placeholder="Write your name" aria-label="A name to write in the sky" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="go">
+                <button type="submit">Launch</button>
+              </form>
+            </div>
+          </div>
+        </div>
+      </aside>
+      <div id="shells" role="group" aria-label="Shell to launch"></div>
+      <footer>
+        <a href="https://x.com/wobsobby" target="_blank" rel="noopener noreferrer" aria-label="wobsobby on X">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.9 2H22l-6.8 7.8L23.2 22h-6.3L12 14.6 5.5 22H2.4l8.2-9.4L2.8 2h6.5l4.4 6.7L18.9 2ZM17.8 20h1.7L8.4 4H6.6l11.2 16Z"/></svg>
+          <span>wobsobby</span>
+        </a>
+        <nav aria-label="Camera views"></nav>
+        <a href="https://github.com/dxu/wobble-fx/tree/main/fireworks" target="_blank" rel="noopener noreferrer" aria-label="Source on GitHub">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 6-6 6 6 6m8-12 6 6-6 6m-3-15-3 18"/></svg>
+          <span>Source</span>
+        </a>
+      </footer>
+    </div>
+  </main>
+  <script type="module">
+    // A small local server can drop files when many are asked for at once. Then start over and load
+    // them one by one, each after the ones it needs.
+    const tries = history.state?.tries ?? 0, seen = new Set();
+    async function load(url) {
+      if (seen.has(url)) return;
+      seen.add(url);
+      const code = await (await fetch(url)).text();
+      for (const [, path] of code.matchAll(/^import .* from '(\..+)';$/gm)) await load(new URL(path, url).href);
+      await import(url);
+    }
+    try {
+      if (!document.styleSheets[0]?.cssRules.length) throw new Error('style.css did not load');
+      if (tries) {
+        for (const name of ['three', 'three/addons/controls/OrbitControls.js']) await import(name);
+        await load(new URL('./main.mjs', location).href);
+      } else await import('./main.mjs');
+      history.replaceState({...history.state, tries: 0}, '');
+    } catch (error) {
+      console.error(error);
+      const again = tries < 4 && document.createElement('canvas').getContext('webgl2');
+      history.replaceState({...history.state, tries: again ? tries + 1 : 0}, '');
+      if (again) location.reload();
+      else {
+        const status = document.querySelector('#status');
+        status.textContent = 'This demo needs WebGL 2 and a local or hosted web server. Please check your browser and reload.';
+        status.classList.add('failed');
+      }
+    }
+  </script>
+</body>
+</html>

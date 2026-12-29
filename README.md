@@ -11,6 +11,10 @@ These are all free. If one of them helped you, **please consider [sponsoring me]
 <td><b><a href="realistic-water">Realistic water</a></b><br>A flat blue surface becomes a forest pond<br><br><a href="https://x.com/wobsobby/status/2135856472932368562">Video</a> · <a href="https://dxu.github.io/wobble-fx/realistic-water/">Demo</a> · <a href="realistic-water">Source</a></td>
 </tr>
 <tr>
+<td width="340"><a href="https://dxu.github.io/wobble-fx/fireworks/"><img src="fireworks/cover.jpg" width="320" alt="Fireworks"></a></td>
+<td><b><a href="fireworks">Fireworks</a></b><br>White dots become fireworks that light up the Golden Gate Bridge<br><br><a href="https://dxu.github.io/wobble-fx/fireworks/">Demo</a> · <a href="fireworks">Source</a></td>
+</tr>
+<tr>
 <td width="340"><a href="https://dxu.github.io/wobble-fx/snow/"><img src="snow/cover.jpg" width="320" alt="Snow"></a></td>
 <td><b><a href="snow">Snow</a></b><br>A white floor becomes powder that sparkles and holds tracks<br><br><a href="https://x.com/wobsobby/status/2137306964044697632">Video</a> · <a href="https://dxu.github.io/wobble-fx/snow/">Demo</a> · <a href="snow">Source</a></td>
 </tr>
