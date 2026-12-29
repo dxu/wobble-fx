@@ -2,38 +2,71 @@ import * as T from 'three';
 import {look} from '../world/look.mjs';
 import {noise} from '../noise.mjs';
 import {shown} from '../world/sky.mjs';
-import {seeded} from '../random.mjs';
+import {cellSeed, following, seeded, share} from '../random.mjs';
 import {lens} from '../lens.mjs';
+import {mayShow} from '../sight.mjs';
 
 // Snow crystals lying on top of the snow: six-armed stars, most of them broken, plates and
 // needles, a few millimetres wide. They fill the ground around the spot the lens looks at, and are only
 // worth drawing up close. Where each one lies follows from the number of its square.
 const KINDS = 6; // different shapes
+const TILES = 12; // tiles across the ground they cover
 
 export class Stars {
   // `room` is how many metres lie between one crystal and the next.
-  constructor(world, {count, room}) {
+  constructor(world, heights, {count, room}) {
     const random = seeded(31), across = Math.floor(Math.sqrt(count / KINDS));
-    this.group = new T.Group();
+    Object.assign(this, {heights, seen: null, across, room: room * Math.sqrt(KINDS), group: new T.Group()});
     this.uniforms = {...world.uniforms, middle: {value: new T.Vector2()}, reach: {value: 1}};
     for (let kind = 0; kind < KINDS; kind++) {
       const shape = [() => genStar(random, 6), () => genStar(random, 2), () => genStar(random, 3), () => genStar(random, 1), () => genPlate(random), genNeedle][kind]();
       const geometry = new T.InstancedBufferGeometry();
       geometry.setAttribute('position', shape.attributes.position);
-      geometry.instanceCount = across * across;
+      geometry.setIndex(shape.index);
+      geometry.setAttribute('square', new T.InstancedBufferAttribute(new Int32Array(across * across * 2), 2).setUsage(T.DynamicDrawUsage));
       const mesh = new T.Mesh(geometry, new T.ShaderMaterial({
-        glslVersion: T.GLSL3, side: T.DoubleSide, alphaToCoverage: true, uniforms: {...this.uniforms, kind: {value: kind}}, defines: {ACROSS: across, ROOM: (room * Math.sqrt(KINDS)).toFixed(5)}, vertexShader, fragmentShader,
+        glslVersion: T.GLSL3, side: T.DoubleSide, alphaToCoverage: true, uniforms: {...this.uniforms, kind: {value: kind}}, defines: {ACROSS: across, ROOM: this.room.toFixed(5)}, vertexShader, fragmentShader,
       }));
       mesh.frustumCulled = false;
       this.group.add(mesh);
     }
   }
   // Lay them around the point the camera looks at, but never far away.
-  look(camera, target) {
+  look(camera, target, view) {
     const away = camera.position.distanceTo(target);
     this.group.visible = away < 1.6;
     this.uniforms.middle.value.set(target.x, target.z);
     this.uniforms.reach.value = T.MathUtils.smoothstep(1.6 - away, 0, .5);
+    if (!this.group.visible) return;
+    // Up close the lens sees only a small part of the ground. Cut it into tiles, and list the
+    // squares of the tiles in sight. The list changes only when the lens has moved on a little.
+    const {across, room} = this, corner = [target.x, target.z].map(at => Math.floor(at / room) - across / 2), tiles = [], wide = Math.ceil(across / TILES);
+    for (let j = 0; j < across; j += wide) for (let i = 0; i < across; i += wide) if (mayShow(view, this.cornersOf(corner[0] + i, corner[1] + j, wide))) tiles.push([i, j]);
+    const seen = [corner, ...tiles].join();
+    if (seen === this.seen) return;
+    this.seen = seen;
+    this.group.children.forEach(({geometry}, kind) => {
+      const {square} = geometry.attributes, half = across / 2;
+      let count = 0;
+      for (const [left, top] of tiles) for (let j = top; j < Math.min(across, top + wide); j++) for (let i = left; i < Math.min(across, left + wide); i++) {
+        // Leave out the ones that the shader below would.
+        const x = corner[0] + i, y = corner[1] + j, luck = share(following(following(following(cellSeed(x + kind * 5167, y + kind * 5167)))));
+        if (luck < T.MathUtils.smoothstep(Math.hypot(i - half, j - half) / half - 2.5 / half, .45, 1) || ((kind === 0 || kind === 4) && luck > .42)) continue;
+        square.array[count * 2] = x;
+        square.array[count * 2 + 1] = y;
+        count++;
+      }
+      square.clearUpdateRanges();
+      square.addUpdateRange(0, count * 2);
+      square.needsUpdate = true;
+      geometry.instanceCount = count;
+    });
+  }
+  // The box around some squares, with room for the crystals on them.
+  cornersOf(x, y, wide) {
+    const {room, heights} = this, west = (x - 1) * room, east = (x + wide + 1) * room, north = (y - 1) * room, south = (y + wide + 1) * room;
+    const tall = [[west, north], [east, north], [west, south], [east, south], [(west + east) / 2, (north + south) / 2]].map(at => heights(...at)), low = Math.min(...tall) - .06, high = Math.max(...tall) + .06;
+    return Array.from({length: 8}, (_, i) => new T.Vector3(i & 1 ? east : west, i & 2 ? high : low, i & 4 ? south : north));
   }
 }
 
@@ -68,20 +101,31 @@ function genPlate(random) {
   }
   return shape(points);
 }
-function genNeedle() { return new T.CylinderGeometry(.055, .045, 1.9, 6, 1).rotateZ(Math.PI / 2).toNonIndexed(); }
-function shape(points) { return new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(points, 3)); }
+function genNeedle() { return new T.CylinderGeometry(.055, .045, 1.9, 6, 1).rotateZ(Math.PI / 2); }
+// Corners that several triangles share are kept once.
+function shape(points) {
+  const places = [], seen = new Map(), index = [];
+  for (let i = 0; i < points.length; i += 3) {
+    const place = points.slice(i, i + 3), key = place.join();
+    if (!seen.has(key)) { seen.set(key, places.length / 3); places.push(...place); }
+    index.push(seen.get(key));
+  }
+  const geometry = new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(places, 3));
+  geometry.setIndex(index);
+  return geometry;
+}
 
 const vertexShader = `
 ${noise}
 ${look}
 ${lens}
+in ivec2 square; // which square of the ground it lies in
 uniform vec2 middle; uniform float reach; uniform int kind;
 out vec3 place; flat out float luck, bright, sharp;
 void main() {
   gl_Position = vec4(2., 2., 2., 1.);
-  ivec2 cell = ivec2(gl_InstanceID % ACROSS, gl_InstanceID / ACROSS) - ACROSS / 2 + ivec2(floor(middle / ROOM));
-  uint seed = cellSeed(cell + kind * 5167);
-  vec2 p = (vec2(cell) + vec2(random(seed), random(seed))) * ROOM;
+  uint seed = cellSeed(square + kind * 5167);
+  vec2 p = (vec2(square) + vec2(random(seed), random(seed))) * ROOM;
   float whole = on(grainLayer, p) * reach, room = length(p - middle) / (float(ACROSS) * ROOM * .5);
   luck = random(seed);
   // They thin out toward the edge, so no border shows.

@@ -10,7 +10,7 @@ const views = [{wide: 26, tall: 15, share: 1}, {wide: 78, tall: 34, share: .5}],
 export class Shade {
   // The first of the `fields` gets the sharp picture and the second one the coarse one.
   constructor(renderer, world, cells, fields) {
-    Object.assign(this, {renderer, world, groups: []}); // groups: things that cast shade, and pairs of a mesh and its plain material
+    Object.assign(this, {renderer, world, parts: []}); // parts: things that cast shade. Their `casters` are pairs of a mesh and its plain material
     this.views = views.map(({wide, tall, share}, i) => {
       const across = cells * share, down = Math.round(across * tall / wide), deep = DEEP * wide / 26;
       const target = genTarget(across, down, {
@@ -56,11 +56,13 @@ export class Shade {
     });
   }
 
-  add(group, casters) { this.groups.push({group, casters}); }
-  // Do something with every group while its things wear their plain materials.
+  add(part) { this.parts.push(part); }
+  // Do something with every part's group while its things wear their plain materials. Whatever the
+  // camera can't see shows too, because its shade may still fall into the picture.
   inPlain(act) {
-    for (const {group, casters} of this.groups) {
-      const real = casters.map(([mesh]) => mesh.material);
+    for (const part of this.parts) {
+      const {group, casters} = part, real = casters.map(([mesh]) => mesh.material);
+      part.showAll?.();
       casters.forEach(([mesh, plain]) => { mesh.material = plain; });
       act(group);
       casters.forEach(([mesh], k) => { mesh.material = real[k]; });

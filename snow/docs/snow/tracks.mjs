@@ -2,12 +2,13 @@ import * as T from 'three';
 import {Pass, genTarget} from '../pass.mjs';
 import {noise} from '../noise.mjs';
 import {wind} from './drifts.mjs';
-import {cut, everything} from './field.mjs';
+import {cut, everything, join} from './field.mjs';
 import {layerReads} from '../switches.mjs';
 
 // What has happened to the snow since it fell. Each spot remembers how far it moved
 // up or down, how hard it is packed, and how much loose snow lies on it.
 const MOST = 24; // shapes pressed in at once
+const STRIPS = 12;
 
 export class Tracks {
   constructor(renderer, field, world) {
@@ -175,6 +176,7 @@ export class Tracks {
     this.moving = this.filling = 0;
     this.before = this.marked = null;
     this.changed = everything();
+    this.fading = [];
   }
 
   // Push a ball of snow aside on its way from one point to another.
@@ -185,15 +187,16 @@ export class Tracks {
     this.waiting.push({from: at, to: at, radius: left ? -2 : -1, turn});
   }
 
-  run(pass, part) {
+  run(pass, part, slow = false) {
     // Both copies have to end up the same, so redo what the other one missed.
-    const whole = this.before ? join(part, this.before) : part;
+    const whole = join(part, this.before);
     pass.uniforms.tracks.value = this.now.texture;
     cut(this.next, whole, this.field);
     pass.draw(this.next);
     [this.now, this.next] = [this.next, this.now];
     this.before = part;
-    this.changed = this.changed ? join(this.changed, part) : part;
+    if (slow) this.fading = Array.from({length: STRIPS}, (_, i) => { const [west, north, east, south] = part, wide = (south - north) / STRIPS; return [west, north + wide * i, east, north + wide * (i + 1)]; });
+    else this.changed = join(this.changed, part);
   }
 
   step(dt) {
@@ -205,11 +208,11 @@ export class Tracks {
         ends.value[i].set(to.x, to.y, to.z, turn);
         const room = radius < 0 ? .36 : radius * 4.4 + .03;
         const box = [Math.min(from.x, to.x) - room, Math.min(from.z, to.z) - room, Math.max(from.x, to.x) + room, Math.max(from.z, to.z) + room];
-        part = part ? join(part, box) : box;
+        part = join(part, box);
       });
       count.value = shapes.length;
       this.run(this.pressing, part);
-      this.marked = this.marked ? join(this.marked, part) : part;
+      this.marked = join(this.marked, part);
       this.sliding = this.moving > 0 ? join(this.sliding, part) : part;
       this.moving = 1.1;
     }
@@ -227,12 +230,15 @@ export class Tracks {
     if (this.filling < (often ? .0015 : .004)) return;
     this.burying.uniforms.amount.value = this.filling;
     this.filling = 0;
-    if (this.marked) this.run(this.burying, this.marked);
+    if (this.marked) this.run(this.burying, this.marked, !often);
   }
 
-  // The part of the map that changed since the last time someone asked.
-  takeChanged() { const part = this.changed; this.changed = null; return part; }
+  // The part of the map that changed since the last time someone asked. Tracks that fill up by
+  // themselves change too little to see, so they come in strips, one at a time. All at once they
+  // would hold up a picture on a slow graphics chip.
+  takeChanged() {
+    const part = join(this.changed, this.fading.shift());
+    this.changed = null;
+    return part;
+  }
 }
-
-// The box around two parts of the map.
-const join = (a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])];

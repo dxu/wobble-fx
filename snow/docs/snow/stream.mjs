@@ -1,5 +1,7 @@
 import * as T from 'three';
 import {airborne} from './airborne.mjs';
+import {byChance} from './chances.mjs';
+import {early} from '../lens.mjs';
 
 // Snow blown along the ground. Grains skip downwind close to the surface and bunch up
 // into long ribbons that wander from side to side. Behind every crest they fly on.
@@ -15,9 +17,11 @@ float ribbon(vec2 p, vec3 carried) {
 
 export class Stream {
   constructor(world, {grains, veils}) {
+    this.world = world;
     this.group = new T.Group();
     this.uniforms = {...world.uniforms, middle: {value: new T.Vector2()}};
-    for (const [count, vertexShader, fragmentShader] of [[veils, veilVertex, veilFragment], [grains, grainVertex, grainFragment]]) {
+    this.chances = byChance(grains, 4242, 5);
+    [this.veils, this.grains] = [[veils, veilVertex, veilFragment], [grains, grainVertex, grainFragment]].map(([count, vertexShader, fragmentShader]) => {
       const quad = new T.InstancedBufferGeometry();
       quad.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0], 3));
       quad.setIndex([0, 1, 2, 2, 1, 3]);
@@ -27,9 +31,16 @@ export class Stream {
       }));
       mesh.frustumCulled = false;
       this.group.add(mesh);
-    }
+      return quad;
+    });
+    this.grains.setAttribute('number', this.chances.numbers);
   }
-  look(camera, target) { this.uniforms.middle.value.set(camera.position.x, camera.position.z).lerp(new T.Vector2(target.x, target.z), .95); }
+  look(camera, target) {
+    this.uniforms.middle.value.set(camera.position.x, camera.position.z).lerp(new T.Vector2(target.x, target.z), .95);
+    const {switches, gust: {value: gust}} = this.world, {x: was, y: is} = switches.layers.stream.value;
+    this.group.visible = was + is > 0 && gust >= .5;
+    this.grains.instanceCount = this.chances.upTo(T.MathUtils.smoothstep(gust, .5, 2.4) + .001);
+  }
 }
 
 const flow = `
@@ -46,17 +57,19 @@ float windFloor(vec2 p) {
 
 const grainVertex = `
 ${flow}
+${early}
+in uint number;
 out vec4 color; out vec2 at;
 void main() {
   gl_Position = vec4(2., 2., 2., 1.);
   if (gust < .5) return;
-  uint seed = scramble(uint(gl_InstanceID) + 4242u);
+  uint seed = scramble(number + 4242u);
   vec2 home = vec2(random(seed), random(seed)) * WIDE;
   float luck = random(seed), low = -log(1. - .94 * random(seed));
   float pace = 1.25 + .65 * luck, start = 6.283 * random(seed);
   vec2 corner = middle - WIDE * .5, p = corner + mod(home + carried.xz * pace - corner, WIDE);
   float stream = on(streamLayer, p), chance = random(seed), most = smoothstep(.5, 2.4, gust);
-  if (stream <= 0. || chance > most || chance > ribbon(p, carried) * most) return;
+  if (stream <= 0. || chance > most || outside(vec3(p.x, snowHeight(p, .03), p.y), 1.) || chance > ribbon(p, carried) * most) return;
   // Most grains stay within a few centimetres of the snow and hop as they go.
   float hop = abs(sin(clock * (5. + 7. * luck) + start));
   float height = .004 + low * (.014 + .011 * gust) * (.35 + hop);

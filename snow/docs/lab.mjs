@@ -1,8 +1,9 @@
 import * as T from 'three';
 import {Picture} from './picture.mjs';
+import {sightOf} from './sight.mjs';
 import {Switches} from './switches.mjs';
 import {genClods, genCrystals} from './snow/crystals.mjs';
-import {Field} from './snow/field.mjs';
+import {Field, join} from './snow/field.mjs';
 import {Flakes} from './snow/flakes.mjs';
 import {Ground} from './snow/ground.mjs';
 import {Cloud} from './powder/cloud.mjs';
@@ -36,7 +37,7 @@ export function genLab(screen, q) {
   // `picture.mjs` turns light into screen colors by itself. With this, a shader is the same
   // whether it draws to the screen or not, so it never has to be built twice.
   renderer.outputColorSpace = T.LinearSRGBColorSpace;
-  const scene = new T.Scene(), switches = new Switches();
+  const gl = renderer.getContext(), scene = new T.Scene(), switches = new Switches();
 
   // Everything that's drawn only once waits for `build`, so that all the shaders are being
   // built side by side by then.
@@ -64,11 +65,11 @@ export function genLab(screen, q) {
   for (const part of [mountains, clods, crystals, cloud]) part.build();
   const heights = readHeights(near, far, switches);
   const spruces = new Spruces(world, trees, heights, {fine: q.bough, full: q.boughs}), forest = new Forest(renderer, world, spruces, q.forest);
-  for (const {group, casters} of [spruces, forest]) shade.add(group, casters);
+  for (const part of [spruces, forest]) shade.add(part);
   const ground = new Ground(world, {across: q.across, cell: 3.07 / q.across, levels: 8});
-  const sparkle = new Sparkle(world, {across: q.sparkle, levels: 8});
-  const powder = new Powder(world, cloud, heights, {grains: q.grains, clumps: q.clumps});
-  const stars = new Stars(world, q.stars), flakes = new Flakes(world, q.flakes), stream = new Stream(world, {grains: q.blown, veils: q.veils});
+  const sparkle = new Sparkle(world, heights, {across: q.sparkle, levels: 8});
+  const powder = new Powder(renderer, world, cloud, heights, {grains: q.grains, clumps: q.clumps});
+  const stars = new Stars(world, heights, q.stars), flakes = new Flakes(world, q.flakes), stream = new Stream(world, {grains: q.blown, veils: q.veils});
   const ball = new Ball(renderer, world, {heights, tracks, powder});
   ball.clear();
   // The trunks stop the ball, and a hard knock brings a tree's snow down.
@@ -82,15 +83,15 @@ export function genLab(screen, q) {
       if (into > 0) { speed.x += dx / far * into * 1.35; speed.z += dz / far * into * 1.35; }
     }
   };
-  scene.add(genSky(world.uniforms), mountains.mesh, ground.mesh, spruces.group, forest.group, powder.solid, ball.mesh, stars.group);
+  scene.add(genSky(world.uniforms), mountains.group, ground.group, spruces.group, forest.group, powder.solid, ball.mesh, stars.group);
   // Glints, flakes and powder are drawn last, straight onto the finished picture of the ground.
   const air = new T.Scene();
   air.add(stream.group, sparkle.points, powder.group, flakes.mesh);
   // Start building the shaders of all of these too.
   const start = things => renderer.compile(things, new T.Camera());
-  start(scene); start(air); shade.inPlain(start); spruces.inPicture(start);
+  start(scene); start(air); start(powder.landing); shade.inPlain(start); spruces.inPicture(start);
   forest.build();
-  let size = [4, 4], shaking = 0, frames = 0, flurry = 0, steps = 0;
+  let size = [4, 4], shaking = 0, frames = 0, flurry = 0, steps = 0, shaken = false, unlit = null, late = 0, drawn = null;
 
   // Tell the shaders where the ball is. The powder flows around it, and it shades the snow.
   const placeBall = () => { const {x, y, z} = ball.at; world.uniforms.ballAt.value.set(x, y, z, ballRadius); };
@@ -98,6 +99,14 @@ export function genLab(screen, q) {
   // Work out the shape of the snow again, or the light on it.
   const shapeSnow = () => { near.reshape(tracks.now.texture); far.reshape(); };
   const lightSnow = () => { shade.lay(); near.relight(); far.relight(); };
+  // Light the part of the snow that has moved since the last picture. A slow screen takes several
+  // steps between two pictures, and only the last one shows.
+  const catchUp = () => {
+    // A tree lets more sun through the less snow it holds.
+    if (shaken) { shade.take(1); shade.lay(1); near.relight(); }
+    else if (unlit) near.relight(unlit);
+    shaken = false; unlit = null;
+  };
 
   const lab = {
     world, switches, heights, ball,
@@ -126,7 +135,7 @@ export function genLab(screen, q) {
     // Untouched snow, still air and a clean ball. Nothing from before may show later, or the same
     // moment would look different the second time.
     reset() {
-      shaking = frames = flurry = steps = 0;
+      shaking = frames = flurry = steps = late = 0; shaken = false; unlit = null;
       tracks.clear(); powder.clear(); cloud.clear(); ball.clear();
       world.fallen.value = 0;
       spruces.clear();
@@ -160,8 +169,9 @@ export function genLab(screen, q) {
     // A flurry that covers everything up again.
     freshen() { flurry = 3.6; },
 
-    // `hasty` is how much faster than the snow a layer spreads.
-    step(dt = 1 / 60, hasty = 1) {
+    // `hasty` is how much faster than the snow a layer spreads. A slow screen takes several steps
+    // for each picture. The hardest work then waits for the `last` one, and makes up for the others.
+    step(dt = 1 / 60, hasty = 1, last = true) {
       world.clock.value += dt;
       switches.step(dt * hasty);
       // Only a few layers change the snow itself. The others change how it's drawn.
@@ -188,14 +198,17 @@ export function genLab(screen, q) {
       world.hurry.value = Math.min(12, Math.max(1, hurry));
       if (flurry > 1.8 && flurry - dt <= 1.8 && spruces.reload()) shaking = 5.2;
       tracks.step(dt);
-      powder.step(dt);
-      cloud.step(dt, ball);
+      late += dt;
+      powder.step(dt, last && late);
+      if (shaking > 0 && (shaking -= dt, ++frames % 3 === 0)) shaken = true;
+      if (!last) return;
+      cloud.step(late, ball);
+      late = 0;
       const part = tracks.takeChanged();
-      if (part) near.reshape(tracks.now.texture, part);
-      // A tree lets more sun through the less snow it holds.
-      if (shaking > 0 && (shaking -= dt, ++frames % 3 === 0)) { shade.take(1); shade.lay(1); near.relight(); }
-      else if (part) near.relight(part);
+      if (part) { near.reshape(tracks.now.texture, part); unlit = join(unlit, part); }
     },
+    // Whether the graphics chip is still working on the last picture.
+    get busy() { return !!drawn && gl.clientWaitSync(drawn, 0, 0) === gl.TIMEOUT_EXPIRED; },
     resize(width, height) { size = [width, height]; renderer.setSize(width, height, false); picture.resize(width, height); cloud.resize(width, height); },
     draw(camera, target) {
       // Only a camera right above the snow needs to see things right in front of it. Anywhere else, a
@@ -205,12 +218,16 @@ export function genLab(screen, q) {
       camera.updateProjectionMatrix();
       ground.follow(camera, target);
       camera.updateMatrixWorld();
-      const {uniforms} = world;
       placeBall();
+      catchUp();
+      cloud.light();
+      const {uniforms} = world, view = sightOf(camera);
+      for (const part of [ground, mountains, spruces]) part.look(view, camera.position);
       sparkle.look(camera);
       stream.look(camera, target);
-      stars.look(camera, target);
-      spruces.sort(camera.position);
+      stars.look(camera, target, view);
+      flakes.look();
+      powder.look();
       // How many pixels one metre covers from one metre away.
       uniforms.pixels.value = size[1] / 2 / Math.tan(camera.fov * Math.PI / 360);
       uniforms.focus.value = lab.lens.focus;
@@ -218,6 +235,8 @@ export function genLab(screen, q) {
       uniforms.shutter.value = lab.lens.shutter;
       uniforms.edge.value = size[1] * .0042;
       picture.draw(scene, cloud, air, camera, world.sun.value, lab.lens);
+      gl.deleteSync(drawn);
+      drawn = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
     },
   };
   shapeSnow();

@@ -50,12 +50,12 @@ export class Field {
       ${noise}
       ${layerReads}
       float tracksOn, crumbs;
+      // Here and there the crust is rough all by itself.
+      float rough;
       float added(ivec2 cell, vec2 p) {
         ivec2 last = textureSize(tracks, 0) - 1;
         vec4 track = texelFetch(tracks, clamp(cell, ivec2(0), last), 0);
-        // Here and there the crust is rough all by itself.
-        float rough = .30 * smoothstep(.12, .55, layered(p * .75 + 5., 2)) * (1. - track.g);
-        return tracksOn * track.r + crumbs * max(track.b * tracksOn, rough) * ((texture(clods, p / 1.1).r - .14) * .032 + (texture(clods, p / .43 + .3).r - .14) * .013);
+        return tracksOn * track.r + crumbs * max(track.b * tracksOn, rough * (1. - track.g)) * ((texture(clods, p / 1.1).r - .14) * .032 + (texture(clods, p / .43 + .3).r - .14) * .013);
       }
       void main() {
         vec2 p = (at - .5) * area.z + area.xy;
@@ -68,6 +68,7 @@ export class Field {
         float total = mix(ground.w, ground.x, drifts), packed = 0., loose = 0.;
         if (hasTracks > 0.) {
           ivec2 cell = ivec2(gl_FragCoord.xy);
+          rough = .30 * smoothstep(.12, .55, layered(p * .75 + 5., 2));
           float l = added(cell - ivec2(1, 0), p - vec2(area.w, 0.)), r = added(cell + ivec2(1, 0), p + vec2(area.w, 0.));
           float d = added(cell - ivec2(0, 1), p - vec2(0., area.w)), u = added(cell + ivec2(0, 1), p + vec2(0., area.w));
           slope += vec2(r - l, u - d) / (2. * area.w);
@@ -129,6 +130,8 @@ export class Field {
 
 // Parts of the map are boxes on the ground: west, north, east, south, in metres.
 export const everything = () => [-1e3, -1e3, 1e3, 1e3];
+// The box around two parts. Either may be missing.
+export const join = (a, b) => !a || !b ? a ?? b ?? null : [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])];
 
 // Only draw inside a part of the map.
 export function cut(target, [west, north, east, south], field, room = 0) {

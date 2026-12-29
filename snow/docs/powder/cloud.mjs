@@ -36,11 +36,17 @@ export class Cloud {
   resize(width, height) { this.half.setSize(Math.max(4, Math.round(width * this.share)), Math.max(4, Math.round(height * this.share))); }
 
   step(dt, ball) {
-    const {flow, uniforms} = this, {x, z} = ball.at;
+    const {flow} = this, {x, z} = ball.at;
     flow.center(x, ball.heights(x, z), z);
     flow.step(dt, ball);
+    this.moved = true;
+  }
+  // Work out the light in the cloud. A picture needs it once, however many steps came before it.
+  light() {
+    const {flow, uniforms} = this;
     this.world.uniforms.cloudThere.value = flow.busy ? 1 : 0;
-    if (!flow.busy) return;
+    if (!flow.busy || !this.moved) return;
+    this.moved = false;
     uniforms.dust.value = flow.dust.now.texture;
     this.lighting.draw(this.lit);
   }
@@ -93,9 +99,12 @@ float dustAlong(vec3 p, vec3 way, float far) {
 }
 void main() {
   vec3 cell = thisCell(), p = toWorld(cell);
+  float here = cellAt(dust, cell).r, near = here, past = 1., open = 1.;
+  // Where there is no dust, only its shade on the snow matters.
+  for (int i = 0; i < 3; i++) { vec3 step = vec3(equal(ivec3(i), ivec3(0, 1, 2))); near += cellAt(dust, cell + step).r + cellAt(dust, cell - step).r; }
   // Storing the light that gets through, not the dust in the way, blends smoothly between cells.
-  float past = pastSnow(p) * pastTrees(p, .002);
-  result = vec4(cellAt(dust, cell).r, exp(-dustAlong(p, sun, 4.) * ${THICK} * 1.05), exp(-dustAlong(p, vec3(0., 1., 0.), 2.) * ${THICK} * .16), past);
+  if (near > 0.) { past = pastSnow(p) * pastTrees(p, .002); open = exp(-dustAlong(p, vec3(0., 1., 0.), 2.) * ${THICK} * .16); }
+  result = vec4(here, exp(-dustAlong(p, sun, 4.) * ${THICK} * 1.05), open, past);
 }`;
 
 const marchShader = `
@@ -119,6 +128,11 @@ void main() {
   float t = max(.02, max(near.x, max(near.y, near.z))), end = min(reach, min(past.x, min(past.y, past.z)));
   if (t >= end) return;
   float full = max(cellSize * .7, (end - t) / float(steps)), c = dot(ray, sun), offset = dither(gl_FragCoord.xy);
+  // Light also bounces from grain to grain. Each bounce is dimmer, but gets deeper and
+  // spreads wider. The shortcut is from "Oz: The Great and Volumetric" by Magnus Wrenninge,
+  // Chris Kulla and Viktor Lundqvist (2013).
+  vec4 bounces = vec4(1., .42, .1764, .074088), toEye;
+  for (int k = 0; k < 4; k++) toEye[k] = .25 * pow(.62, float(k)) * min(5.5, mix(scatters(c, .74 * bounces[k]), scatters(c, -.2 * bounces[k]), .24));
   // Two copies of the noise ride the wind. Each fades out before it starts over.
   vec2 part = 1. - abs(turns * 2. - 1.);
   // Light that has bounced around in snow comes out whiter than it went in.
@@ -141,15 +155,8 @@ void main() {
         // Folds right beside this point are too small for the cells. One quick look toward the
         // sun finds them.
         vec3 ahead = sun * .07;
-        float folds = max(0., bumps((part.x > part.y ? a : b) + ahead) - .30) * min(1., cell.r) * 2.4, through = max(1e-4, cell.g) * exp(-folds * ${THICK} * .22);
-        // Light also bounces from grain to grain. Each bounce is dimmer, but gets deeper and
-        // spreads wider. The shortcut is from "Oz: The Great and Volumetric" by Magnus Wrenninge,
-        // Chris Kulla and Viktor Lundqvist (2013).
-        vec3 here = vec3(0.); float bounce = 1., strength = .25;
-        for (int k = 0; k < 4; k++) {
-          here += strength * min(5.5, mix(scatters(c, .74 * bounce), scatters(c, -.2 * bounce), .24)) * pow(through, bounce);
-          bounce *= .42; strength *= .62;
-        }
+        float folds = max(0., bumps((part.x > part.y ? a : b) + ahead) - .30) * min(1., cell.r) * 2.4;
+        float here = dot(toEye, exp(bounces * (log(max(1e-4, cell.g)) - folds * ${THICK} * .22)));
         float kept = exp(-dense * ${THICK} * stride);
         light += clear * (1. - kept) * (sunshine * here * cell.a + sky * mix(1.10, 1.75, cell.b));
         clear *= kept;

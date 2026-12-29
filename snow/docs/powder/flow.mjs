@@ -36,7 +36,7 @@ export class Flow {
     this.stretch = [pair(), pair()];
     this.solids = grid.sheet();
     this.swirl = grid.sheet();
-    this.pile = grid.sheet(T.RedFormat);
+    this.pile = grid.sheet(T.RGFormat);
     this.uniforms = {
       ...world.uniforms, ...grid.uniforms, dt: {value: 0}, way: {value: 1}, keep: {value: 1}, sinks: {value: 0}, shift: {value: new T.Vector3()},
       ...Object.fromEntries(['field', 'forward', 'back', 'wind', 'dust', 'solids', 'swirl', 'pile', 'pressure'].map(key => [key, {value: null}])),
@@ -116,7 +116,7 @@ export class Flow {
     // Air that piles up raises the pressure. The pressure pushes it apart again.
     this.run('pile', pile, {wind: wind.now, solids});
     for (let i = 0; i < this.rounds; i++) this.renew('relax', pressure, {pressure: pressure.now, pile, solids});
-    this.renew('settle', wind, {wind: wind.now, pressure: pressure.now, solids});
+    this.renew('settle', wind, {wind: wind.now, pressure: pressure.now, pile, solids});
     // The wind carries the dust. One trip blurs it, so go there, come back, and take off half
     // of what the round trip got wrong.
     u.shift.value.copy(shifted); u.sinks.value = tuning.fall;
@@ -160,11 +160,17 @@ float inward(vec3 cell) { vec3 d = min(cell, cells - cell) * cellSize; return sm
 `;
 
 // Air can't flow into the ground or the ball, so those return the pressure on this side. Past
-// the open sides of the box the pressure is zero.
+// the open sides of the box the pressure is zero. Finding the pressure takes many rounds, so
+// `pile` works out once which of a cell's six neighbours are solid and keeps it as a number.
 const pressureReads = `
-float pressureAt(vec3 c, float here) {
-  if (c.y < 0. || cellAt(solids, c).a > .5) return here;
-  return any(lessThan(c, vec3(0.))) || any(greaterThan(c, cells)) ? 0. : cellAt(pressure, c).r;
+float here; int walls;
+float pressureAt(int side, vec3 c) {
+  if ((walls >> side & 1) == 1) return here;
+  return any(lessThan(c, vec3(0.))) || any(greaterThan(c, cells)) ? 0. : texelFetch(pressure, ivec2(tileOf(floor(c.y)) * cells.xz + c.xz), 0).r;
+}
+void meet(vec3 c, out vec3 after, out vec3 before) {
+  walls = int(texelFetch(pile, ivec2(gl_FragCoord.xy), 0).g); here = texelFetch(pressure, ivec2(gl_FragCoord.xy), 0).r;
+  after = vec3(pressureAt(0, c + X), pressureAt(1, c + Y), pressureAt(2, c + Z)); before = vec3(pressureAt(3, c - X), pressureAt(4, c - Y), pressureAt(5, c - Z));
 }`;
 
 const kernels = {
@@ -215,25 +221,31 @@ void main() {
   vec4 solid = cellAt(solids, c);
   result = vec4(mix(v, solid.xyz, solid.a), 0.);
 }`,
-  // How much more air flows into each cell than out of it.
+  // How much more air flows into each cell than out of it, and which neighbours are solid.
   pile: `
-vec3 speedAt(vec3 c) { if (c.y < 0.) return vec3(0.); vec4 solid = cellAt(solids, c); return mix(cellAt(wind, c).xyz, solid.xyz, solid.a); }
+int walls = 0;
+vec3 speedAt(int side, vec3 c) {
+  if (c.y < 0.) { walls |= 1 << side; return vec3(0.); }
+  vec4 solid = cellAt(solids, c);
+  if (solid.a > .5) walls |= 1 << side;
+  return mix(cellAt(wind, c).xyz, solid.xyz, solid.a);
+}
 void main() {
   vec3 c = thisCell();
-  result = vec4(.5 * (speedAt(c + X).x - speedAt(c - X).x + speedAt(c + Y).y - speedAt(c - Y).y + speedAt(c + Z).z - speedAt(c - Z).z));
+  float sum = speedAt(0, c + X).x - speedAt(3, c - X).x + speedAt(1, c + Y).y - speedAt(4, c - Y).y + speedAt(2, c + Z).z - speedAt(5, c - Z).z;
+  result = vec4(.5 * sum, float(walls), 0., 1.);
 }`,
   // One round of averaging with the neighbours. Many rounds find the pressure.
   relax: `${pressureReads}
 void main() {
-  vec3 c = thisCell(); float here = cellAt(pressure, c).r;
-  result = vec4((pressureAt(c + X, here) + pressureAt(c - X, here) + pressureAt(c + Y, here) + pressureAt(c - Y, here) + pressureAt(c + Z, here) + pressureAt(c - Z, here) - cellAt(pile, c).r) / 6.);
+  vec3 after, before; meet(thisCell(), after, before);
+  result = vec4((after.x + before.x + after.y + before.y + after.z + before.z - texelFetch(pile, ivec2(gl_FragCoord.xy), 0).r) / 6.);
 }`,
   settle: `${pressureReads}
 void main() {
-  vec3 c = thisCell(); float here = cellAt(pressure, c).r;
-  vec3 slope = .5 * vec3(pressureAt(c + X, here) - pressureAt(c - X, here), pressureAt(c + Y, here) - pressureAt(c - Y, here), pressureAt(c + Z, here) - pressureAt(c - Z, here));
+  vec3 c = thisCell(), after, before; meet(c, after, before);
   vec4 solid = cellAt(solids, c);
-  result = vec4(mix(cellAt(wind, c).xyz - slope, solid.xyz, solid.a), 0.);
+  result = vec4(mix(cellAt(wind, c).xyz - .5 * (after - before), solid.xyz, solid.a), 0.);
 }`,
   // Add new dust and thin out the old.
   feed: `

@@ -3,8 +3,11 @@ import {Pass, genTarget} from '../pass.mjs';
 import {noise} from '../noise.mjs';
 import {erode} from './erosion.mjs';
 import {shown, sky} from './sky.mjs';
+import {genPiece, mayShow, strips} from '../sight.mjs';
 
 const WIDE = 15000; // metres from one side of the map to the other
+const NEAR = 48, GROWS = 5; // the rings of the mesh start this many metres out, and grow by this power of e
+const SLICES = 20; // the mesh is cut like a cake. `around` has to be a multiple of this
 
 // Where the ground rises, in metres per round: x to the right, z toward the lens.
 const peaks = [
@@ -76,7 +79,7 @@ export class Mountains {
         result = vec4(open, 1. - .7 * smoothstep(-.1, .5, hollow), 0., 1.);
       }`, {shape: {value: this.shape.texture}, sun: world.uniforms.sun});
     Object.assign(world.uniforms, {mountainShape: {value: this.shape.texture}, mountainLight: {value: this.light.texture}});
-    this.mesh = this.genMesh(around, out);
+    this.group = this.genRings(around, out);
   }
   build() {
     const {across} = this, {rough, home} = this.shaping.uniforms, heights = erode({across, cell: WIDE / across, rises});
@@ -87,18 +90,26 @@ export class Mountains {
   update() { this.shading.draw(this.light); }
 
   // Rings around the clearing that grow with distance.
-  genMesh(around, out) {
-    const positions = [], index = [];
+  genRings(around, out) {
+    const positions = [], index = [], wide = around / SLICES, group = new T.Group();
     for (let i = 0; i <= out; i++) for (let j = 0; j <= around; j++) positions.push(j / around, i / out, 0);
-    for (let i = 0; i < out; i++) for (let j = 0; j < around; j++) { const a = i * (around + 1) + j, b = a + around + 1; index.push(a, b, a + 1, a + 1, b, b + 1); }
+    for (let slice = 0; slice < SLICES; slice++) strips(wide, out, (j, i) => { const a = i * (around + 1) + slice * wide + j, b = a + around + 1; index.push(a, b, a + 1, a + 1, b, b + 1); });
     const geometry = new T.BufferGeometry();
     geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
     geometry.setIndex(index);
-    const mesh = new T.Mesh(geometry, new T.ShaderMaterial({glslVersion: T.GLSL3, uniforms: this.world.uniforms, side: T.DoubleSide, vertexShader: vertexShader(this.world.land), fragmentShader}));
-    mesh.frustumCulled = false;
-    mesh.renderOrder = 9; // after all that hides them
-    return mesh;
+    const material = new T.ShaderMaterial({glslVersion: T.GLSL3, uniforms: this.world.uniforms, side: T.DoubleSide, vertexShader: vertexShader(this.world.land), fragmentShader});
+    this.slices = Array.from({length: SLICES}, (_, slice) => {
+      const mesh = genPiece(geometry, material, slice * wide * out * 6, wide * out * 6), corners = [];
+      mesh.renderOrder = 9; // after all that hides them
+      group.add(mesh);
+      // The outer side bulges past the line between its corners, so they stand further out. No
+      // ground rises or falls more steeply than this, seen from the clearing.
+      for (const turn of [slice, slice + 1]) for (const far of [NEAR, NEAR * Math.exp(GROWS) * 1.02]) for (const steep of [-.8, .8]) corners.push(new T.Vector3(Math.cos(turn / SLICES * 2 * Math.PI) * far, steep * far, Math.sin(turn / SLICES * 2 * Math.PI) * far));
+      return {mesh, corners};
+    });
+    return group;
   }
+  look(view) { for (const {mesh, corners} of this.slices) mesh.visible = mayShow(view, corners); }
 }
 
 // How any shader finds the height of the land far from the clearing.
@@ -113,7 +124,7 @@ ${land}
 ${farLand}
 out vec3 place;
 void main() {
-  float angle = position.x * 6.2831853, far = 48. * exp(position.y * 5.0);
+  float angle = position.x * 6.2831853, far = ${NEAR}. * exp(position.y * ${GROWS}.);
   vec2 p = vec2(cos(angle), sin(angle)) * far;
   place = vec3(p.x, farHeight(p), p.y);
   gl_Position = projectionMatrix * viewMatrix * vec4(place, 1.);

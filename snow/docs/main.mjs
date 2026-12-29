@@ -291,24 +291,26 @@ function resize() {
 }
 addEventListener('resize', () => { stale = true; });
 const tick = 1 / 60;
-// When frames keep coming late, draw fewer pixels. If three cuts bring them no sooner, then
-// something else sets the pace, such as a battery saver, so take the pixels back.
-const pace = {gap: tick, before: 0, cuts: 0, wait: 2, done: params.has('quality')};
+// When frames come late and the graphics chip is still busy with the last one, draw fewer pixels.
+// When it's done early, something else sets the pace, such as a battery saver, and fewer pixels
+// wouldn't help. A cut that brings frames no sooner is taken back, and is the last one.
+const pace = {gap: tick, busy: 0, wait: 1.5, fixed: params.has('quality'), before: null};
 function keepPace(gap) {
-  if (pace.done || gap > .3) return;
-  pace.gap += (gap - pace.gap) * .06;
-  if ((pace.wait -= gap) > 0) return;
-  if (pace.gap < pace.before * .9) pace.cuts = 0;
-  if (pace.gap < tick * 1.3) return;
-  if (pace.cuts === 3) { sharp /= .72 ** 3; pace.done = true; }
-  else if (sharp < .25) return;
-  else {
-    if (!pace.cuts) pace.before = pace.gap;
-    sharp *= .72;
-    pace.cuts++;
-    pace.wait = 1.5;
+  if (pace.fixed || gap > 1) return;
+  const share = 1 - Math.exp(-gap * 5);
+  pace.gap += (gap - pace.gap) * share;
+  pace.busy += (lab.busy - pace.busy) * share;
+  if ((pace.wait -= gap) > 0 || pace.gap < tick * 1.3 || pace.busy < .5) return;
+  const helped = !pace.before || pace.gap < pace.before.gap * .92;
+  if (!helped) sharp = pace.before.sharp;
+  pace.fixed = !helped || sharp <= .2;
+  if (helped && !pace.fixed) {
+    pace.before = {gap: pace.gap, sharp};
+    // The later they come, the more has to go. Never much at once, because pixels aren't all the work.
+    sharp = Math.max(.2, sharp * T.MathUtils.clamp(tick / pace.gap * 1.1, .5, .85));
   }
   stale = true;
+  pace.wait = 1;
 }
 let last = 0, owed = 0;
 function frame(now) {
@@ -316,16 +318,16 @@ function frame(now) {
   const gap = (now - last) / 1000, seconds = Math.min(.05, gap);
   if (!stale && owed + seconds < .7 * tick) return;
   last = now;
+  keepPace(gap);
   // Changing the size of a canvas empties it, so do that right before the next picture.
   if (stale) resize();
   const progress = advance(seconds);
   runActs(seconds);
   fadeLight(seconds);
-  for (owed += seconds; owed > .7 * tick; owed -= tick) lab.step(tick, reduced.matches ? 100 : 1);
+  for (owed += seconds; owed > .7 * tick; owed -= tick) lab.step(tick, reduced.matches ? 100 : 1, owed <= 1.7 * tick);
   makeRoom(seconds);
   moveCamera(seconds, progress);
   lab.draw(camera, orbit.target);
-  keepPace(gap);
 }
 
 resize();

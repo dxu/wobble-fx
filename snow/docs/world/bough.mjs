@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {seeded} from '../random.mjs';
+import {strips} from '../sight.mjs';
 
 // One spruce bough, a metre long, pointing along x: the snow it carries and its needles.
 // Whole trees are made of copies of a few of these.
@@ -66,14 +67,27 @@ export function genBough(random, across) {
     return snow.position.length / 3 - 1;
   };
   const tops = moved.map(cell => add(cell, true)), undersides = moved.map(cell => add(cell, false));
-  for (let i = 0; i < rows; i++) for (let j = 0; j < columns; j++) {
-    const a = i * line + j, corners = [a, a + 1, a + line, a + line + 1];
-    if (corners.every(c => moved[c].thick === 0)) continue;
-    const quad = ([p, q, r, s], flip) => flip ? snow.index.push(p, r, q, q, r, s) : snow.index.push(p, q, r, q, s, r);
-    quad(corners.map(c => tops[c]), false);
-    quad(corners.map(c => undersides[c]), true);
-  }
-  return {snow: mesh(snow), needles: mesh(genNeedles(random, twigs, sag))};
+  // Triangles between every corner, or between every second one for trees further away.
+  const weave = skip => {
+    const index = [], quad = ([p, q, r, s], flip) => flip ? index.push(p, r, q, q, r, s) : index.push(p, q, r, q, s, r);
+    strips(Math.ceil(columns / skip), Math.ceil(rows / skip), (j, i) => {
+      const [top, bottom] = [i, i + 1].map(at => Math.min(rows, at * skip) * line), [left, right] = [j, j + 1].map(at => Math.min(columns, at * skip)), corners = [top + left, top + right, bottom + left, bottom + right];
+      if (corners.every(c => moved[c].thick === 0)) return;
+      quad(corners.map(c => tops[c]), false);
+      quad(corners.map(c => undersides[c]), true);
+    });
+    return index;
+  };
+  snow.index = weave(1);
+  const made = mesh(snow), facing = made.attributes.normal;
+  // The coarse triangles reach some corners that the fine ones don't, and those face no way yet.
+  for (const [corners, up] of [[tops, 1], [undersides, -1]]) for (const c of corners) if (!facing.getX(c) && !facing.getY(c) && !facing.getZ(c)) facing.setY(c, up);
+  const coarse = new T.BufferGeometry(), needles = mesh(genNeedles(random, twigs, sag));
+  Object.assign(coarse, {attributes: made.attributes}).setIndex(weave(2));
+  // How far any of it reaches from a spot in its middle, and up or down.
+  let reach = 0, tall = 0;
+  for (const {attributes: {position: p}} of [made, needles]) for (let i = 0; i < p.count; i++) { reach = Math.max(reach, Math.hypot(p.getX(i) - .6, p.getY(i), p.getZ(i))); tall = Math.max(tall, Math.abs(p.getY(i))); }
+  return {snow: made, coarse, needles, reach, tall};
 }
 
 // Each twig is a row of short sprays to both sides, with more hanging below it.
@@ -81,14 +95,14 @@ function genNeedles(random, twigs, sag) {
   const needles = {position: [], uv: [], index: [], shade: []};
   const spray = (from, to, wide, tip, dark) => {
     const way = to.clone().sub(from), aside = new T.Vector3(-way.z, 0, way.x).normalize().multiplyScalar(wide).applyAxisAngle(way.clone().normalize(), tip), first = needles.position.length / 3;
-    for (let k = 0; k <= 2; k++) for (const side of [-1, 1]) {
-      const t = k / 2, p = from.clone().addScaledVector(way, t).addScaledVector(aside, side);
+    for (const t of [0, 1]) for (const side of [-1, 1]) {
+      const p = from.clone().addScaledVector(way, t).addScaledVector(aside, side);
       p.y -= .16 * way.length() * t * t;
       needles.position.push(p.x, p.y, p.z);
       needles.uv.push(t, side * .5 + .5);
       needles.shade.push(dark * (.5 + .5 * t));
     }
-    for (let k = 0; k < 2; k++) { const a = first + k * 2; needles.index.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    needles.index.push(first, first + 1, first + 2, first + 1, first + 3, first + 2);
   };
   const on = (x, z, down = .03) => new T.Vector3(x, sag(x, z) - down, z);
   for (const {x0, z0, x1, z1} of twigs) {

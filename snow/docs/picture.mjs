@@ -7,6 +7,11 @@ import {dither} from './noise.mjs';
 // whole range is squeezed onto a screen.
 const LEVELS = 6;
 
+// How wide a point out of focus gets, from the middle of its disc to the rim, in pixels.
+const discReads = `
+uniform float focus, blur, pixels, widest;
+float discOf(float far) { return min(widest, abs(1. / focus - 1. / far) * blur * pixels * .5); }`;
+
 export class Picture {
   constructor(renderer, sunColor, {samples, taps}) {
     this.renderer = renderer;
@@ -14,27 +19,54 @@ export class Picture {
     this.sharp = genTarget(4);
     // What particles need to hide behind things: the depth of the scene and the lens.
     this.seen = {sceneDepth: {value: this.light.depthTexture}, clip: {value: new T.Vector2()}, screen: {value: new T.Vector2()}};
+    // How far anything in and around each block of pixels spreads when it's out of focus. Most of
+    // a picture is nearly sharp, and there the blur below only has to look right next to a pixel.
+    // This is the tile map of Morgan McGuire's motion blur (2012), used for the lens.
+    const lens = {...this.seen, focus: {value: 4}, blur: {value: 0}, pixels: {value: 1}, widest: {value: 12}}, block = {value: 16};
+    this.blocks = genTarget(4, 4, {format: T.RedFormat, minFilter: T.NearestFilter, magFilter: T.NearestFilter});
+    this.around = genTarget(4, 4, {format: T.RedFormat, minFilter: T.NearestFilter, magFilter: T.NearestFilter});
+    this.blocking = new Pass(renderer, `
+      out vec4 result;
+      ${depthReads}
+      ${discReads}
+      uniform int block;
+      void main() {
+        ivec2 first = ivec2(gl_FragCoord.xy) * block, last = min(first + block, textureSize(sceneDepth, 0));
+        float most = 0.;
+        for (int y = first.y; y < last.y; y++) for (int x = first.x; x < last.x; x++) most = max(most, discOf(farOf(texelFetch(sceneDepth, ivec2(x, y), 0).r)));
+        result = vec4(most);
+      }`, {...lens, block});
+    this.surrounding = new Pass(renderer, `
+      out vec4 result;
+      uniform sampler2D blocks;
+      void main() {
+        ivec2 here = ivec2(gl_FragCoord.xy), last = textureSize(blocks, 0) - 1;
+        float most = 0.;
+        for (int i = 0; i < 9; i++) most = max(most, texelFetch(blocks, clamp(here + ivec2(i % 3, i / 3) - 1, ivec2(0), last), 0).r);
+        result = vec4(most);
+      }`, {blocks: {value: this.blocks.texture}});
     // Blur whatever is not in focus. A point out of focus spreads its light evenly over a
     // disc, so each pixel collects its share of every disc that reaches it. Things in front
     // go over what lies behind them, as far as their discs fill the pixel.
     this.focusing = new Pass(renderer, `
       in vec2 at; out vec4 result;
-      uniform sampler2D light; uniform vec2 screen;
-      uniform float focus, blur, pixels, widest;
+      uniform sampler2D light, around; uniform vec2 screen; uniform int block;
       ${dither}
       ${depthReads}
-      // From the middle of a disc to its rim, in pixels.
-      float discOf(float far) { return min(widest, abs(1. / focus - 1. / far) * blur * pixels * .5); }
+      ${discReads}
       // The part of a disc's light that lands on one pixel, this far from its middle.
       float shareOf(float disc, float away) { return clamp(disc + .5 - away, 0., 1.) / (3.1416 * max(.32, disc * disc)); }
       void main() {
         vec3 color = texture(light, at).rgb;
         float far = farAt(at), disc = discOf(far), turn = 6.2832 * dither(gl_FragCoord.xy);
         vec4 behind = vec4(color, 1.) * shareOf(disc, 0.), ahead = vec4(0.);
+        // Past this far from here, nothing spreads over this pixel.
+        float reach = texelFetch(around, ivec2(gl_FragCoord.xy) / block, 0).r + .6;
         if (blur > 0.) for (int i = 0; i < ${taps}; i++) {
           // Look at spots all around, closer together near the middle. Each one speaks for the
           // pixels between it and the next.
           float t = (float(i) + .5) / ${taps}., away = widest * pow(t, .75), pixelsHere = 4.7124 * widest * widest * sqrt(t) / ${taps}.;
+          if (away > reach) break;
           float angle = turn + float(i) * 2.39996;
           vec2 p = at + vec2(cos(angle), sin(angle)) * away / screen;
           float there = farAt(p), theirs = discOf(there);
@@ -46,7 +78,7 @@ export class Picture {
           if (there < far) ahead += part; else behind += part;
         }
         result = vec4(mix(behind.rgb / behind.a, ahead.rgb / max(ahead.a, 1e-4), min(1., ahead.a)), 1.);
-      }`, {light: {value: this.light.texture}, ...this.seen, focus: {value: 4}, blur: {value: 0}, pixels: {value: 1}, widest: {value: 12}});
+      }`, {light: {value: this.light.texture}, around: {value: this.around.texture}, ...lens, block});
     this.blurs = Array.from({length: LEVELS}, () => genTarget(4));
     this.shrink = new Pass(renderer, `
       in vec2 at; out vec4 result;
@@ -114,7 +146,11 @@ export class Picture {
     this.sharp.setSize(width, height);
     this.seen.screen.value.set(width, height);
     // The blur is a share of the picture, so it looks the same at every size.
-    this.focusing.uniforms.widest.value = height * .012;
+    const {widest, block} = this.focusing.uniforms;
+    widest.value = height * .012;
+    // Nothing spreads further than from one block into the next.
+    block.value = Math.ceil(widest.value) + 2;
+    for (const target of [this.blocks, this.around]) target.setSize(Math.ceil(width / block.value), Math.ceil(height / block.value));
     this.blurs.forEach((blur, i) => blur.setSize(Math.max(2, width >> (i + 1)), Math.max(2, height >> (i + 1))));
   }
   draw(scene, cloud, air, camera, sun, {focus, blur, exposure}) {
@@ -125,6 +161,7 @@ export class Picture {
     const {uniforms} = this.focusing;
     uniforms.focus.value = focus; uniforms.blur.value = blur;
     uniforms.pixels.value = this.light.height / 2 / Math.tan(camera.fov * Math.PI / 360);
+    if (blur > 0) { this.blocking.draw(this.blocks); this.surrounding.draw(this.around); }
     this.focusing.draw(sharp);
     cloud.draw(camera, sharp);
     renderer.setRenderTarget(sharp);

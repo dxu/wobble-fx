@@ -1,14 +1,19 @@
 import * as T from 'three';
+import {early} from '../lens.mjs';
+import {genTarget} from '../pass.mjs';
 import {airborne} from '../snow/airborne.mjs';
+import {reading} from '../snow/reading.mjs';
 import {look} from '../world/look.mjs';
 import {shown} from '../world/sky.mjs';
 import {seeded} from '../random.mjs';
 
+const still = new T.Camera();
+
 // Snow thrown into the air: bright grains and heavy clumps. Each piece remembers only where,
 // when and how fast it started. Its path follows from that. The finest dust goes to the cloud.
 export class Powder {
-  constructor(world, cloud, heights, {grains, clumps}) {
-    Object.assign(this, {world, cloud, heights});
+  constructor(renderer, world, cloud, heights, {grains, clumps}) {
+    Object.assign(this, {renderer, world, cloud, heights});
     // One big splash throws 47,000 grains. A shorter list throws a share of them, or the last ones
     // would push out the first.
     this.share = Math.min(1, grains / 47000);
@@ -20,26 +25,35 @@ export class Powder {
     const quad = new T.BufferGeometry();
     quad.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0], 3));
     quad.setIndex([0, 1, 2, 2, 1, 3]);
+    // Where each clump comes to rest takes a search. This does it once for a clump, not for every
+    // corner it has, and keeps the answer in a small picture with one pixel per clump.
+    const wide = 128, tall = Math.ceil(clumps / wide);
+    this.rests = genTarget(wide, tall, {type: T.FloatType, format: T.RGFormat, minFilter: T.NearestFilter, magFilter: T.NearestFilter});
     const flat = {glslVersion: T.GLSL3, transparent: true, depthTest: false, depthWrite: false, premultipliedAlpha: true, uniforms: shared};
     this.kinds = {
-      grain: this.kind(quad, grains, new T.ShaderMaterial({...flat, vertexShader: grainVertex, fragmentShader: grainFragment}), this.group),
-      clump: this.kind(lump(this.random), clumps, new T.ShaderMaterial({glslVersion: T.GLSL3, uniforms: shared, vertexShader: clumpVertex, fragmentShader: clumpFragment}), this.solid),
+      grain: this.kind(quad, grains, 4.6, new T.ShaderMaterial({...flat, vertexShader: grainVertex, fragmentShader: grainFragment}), this.group),
+      clump: this.kind(lump(this.random), clumps, 240, new T.ShaderMaterial({glslVersion: T.GLSL3, uniforms: {...shared, rests: {value: this.rests.texture}}, defines: {WIDE: wide}, vertexShader: clumpVertex, fragmentShader: clumpFragment}), this.solid),
     };
-    this.kinds.clump.mesh.renderOrder = 2.5; // over the ground they lie on
+    const {mesh, start, push} = this.kinds.clump, one = new T.InstancedBufferGeometry();
+    mesh.renderOrder = 2.5; // over the ground they lie on
+    one.setAttribute('position', new T.Float32BufferAttribute([0, 0, 0], 3));
+    one.setAttribute('start', start);
+    one.setAttribute('push', push);
+    this.landing = new T.Points(one, new T.ShaderMaterial({glslVersion: T.GLSL3, uniforms: shared, defines: {WIDE: wide, TALL: tall}, depthTest: false, depthWrite: false, blending: T.NoBlending, vertexShader: landingVertex, fragmentShader: landingFragment}));
+    this.landing.frustumCulled = false;
   }
 
-  kind(shape, most, material, group) {
+  // `lasts` is how many seconds a piece can be seen.
+  kind(shape, most, lasts, material, group) {
     const geometry = new T.InstancedBufferGeometry().copy(shape);
     const start = new T.InstancedBufferAttribute(new Float32Array(most * 4), 4), push = new T.InstancedBufferAttribute(new Float32Array(most * 4), 4);
     start.setUsage(T.DynamicDrawUsage); push.setUsage(T.DynamicDrawUsage);
-    for (let i = 0; i < most; i++) start.array[i * 4 + 3] = -1e4;
     geometry.setAttribute('start', start); // place and time
     geometry.setAttribute('push', push);   // speed and luck
-    geometry.instanceCount = most;
     const mesh = new T.Mesh(geometry, material);
     mesh.frustumCulled = false;
     group.add(mesh);
-    return {mesh, start, push, most, next: 0, fresh: 0};
+    return {mesh, start, push, most, lasts, next: 0, fresh: 0, used: 0, last: 0}; // `used` is how much of the list has been written, and `last` when
   }
 
   // Throw one piece. When the list is full, the oldest one makes room. A clump keeps how much
@@ -48,6 +62,8 @@ export class Powder {
     const kind = this.kinds[name], {start: {array: start}, push: {array: push}} = kind, i = kind.next * 4, keeps = name === 'clump' ? Math.floor(this.world.fallen.value * 1000) : 0;
     start[i] = x; start[i + 1] = y; start[i + 2] = z; start[i + 3] = this.world.clock.value;
     push[i] = vx; push[i + 1] = vy; push[i + 2] = vz; push[i + 3] = keeps + .999 * this.random();
+    kind.used = Math.max(kind.used, kind.next + 1);
+    kind.last = this.world.clock.value;
     kind.next = (kind.next + 1) % kind.most;
     kind.fresh++;
   }
@@ -136,7 +152,7 @@ export class Powder {
   // Lumps of snow fly out on their own arcs and fall apart on the way, so each one drags a
   // tail of dust through the air. The tails are what gives thrown powder its shape.
   lump(at, way, size) { if (this.lumps.length < 140) this.lumps.push({at, way, size, left: 1}); }
-  drag(dt) {
+  drag(dt, air) {
     for (const lump of this.lumps) {
       const {at, way, size} = lump, fast = way.length();
       way.multiplyScalar(Math.exp(-dt * (.5 + .12 * fast)));
@@ -144,16 +160,18 @@ export class Powder {
       at.addScaledVector(way, dt);
       lump.left -= dt * (1.0 + 1.2 * this.random());
       if (at.y < this.heights(at.x, at.z) - .02) lump.left = 0;
-      if (lump.left > 0) this.cloud.push(at, size * (1.7 - .8 * lump.left), way.clone().multiplyScalar(.62), .35, dt * 21 * lump.left ** 1.4 * Math.min(1, .2 + fast * .22));
+      if (lump.left > 0 && air) this.cloud.push(at, size * (1.7 - .8 * lump.left), way.clone().multiplyScalar(.62), .35, air * 21 * lump.left ** 1.4 * Math.min(1, .2 + fast * .22));
     }
     this.lumps = this.lumps.filter(({left}) => left > 0);
   }
 
   // Tell the graphics chip about the new pieces only. Three.js empties this list itself
   // once they are sent, so steps that are never drawn don't get lost.
-  step(dt) {
-    this.drag(dt);
+  step(dt, air) {
+    this.drag(dt, air);
     for (const kind of Object.values(this.kinds)) {
+      // Once nothing of it is left to see, start over at the front of the list.
+      if (this.world.clock.value - kind.last > kind.lasts) kind.used = kind.next = 0;
       if (!kind.fresh) continue;
       for (const list of [kind.start, kind.push]) {
         const count = Math.min(kind.fresh, kind.most), first = (kind.next - count + kind.most) % kind.most;
@@ -164,15 +182,17 @@ export class Powder {
       kind.fresh = 0;
     }
   }
+  // Draw only as much of each list as holds something.
+  look() {
+    const {renderer, landing, rests, kinds: {clump}} = this;
+    for (const {mesh, used} of Object.values(this.kinds)) { mesh.visible = used > 0; mesh.geometry.instanceCount = used; }
+    if (!clump.used) return;
+    landing.geometry.instanceCount = clump.used;
+    renderer.setRenderTarget(rests);
+    renderer.render(landing, still);
+  }
   clear() {
-    for (const kind of Object.values(this.kinds)) {
-      for (let i = 0; i < kind.most; i++) kind.start.array[i * 4 + 3] = -1e4;
-      // Send all of it. With only the pieces thrown next, the old ones would stay on the graphics chip.
-      kind.start.clearUpdateRanges();
-      kind.start.addUpdateRange(0, kind.most * 4);
-      kind.start.needsUpdate = true;
-      kind.next = kind.fresh = 0;
-    }
+    for (const kind of Object.values(this.kinds)) kind.used = kind.next = kind.fresh = 0;
     this.lumps = [];
     this.random = seeded(3);
   }
@@ -180,7 +200,7 @@ export class Powder {
 
 // A rough little block of snow.
 function lump(random) {
-  const shape = new T.IcosahedronGeometry(1, 2), at = shape.attributes.position, bumps = Array.from({length: 13}, () => [new T.Vector3(), 0]);
+  const shape = new T.IcosahedronGeometry(1, 1), at = shape.attributes.position, bumps = Array.from({length: 13}, () => [new T.Vector3(), 0]);
   bumps.forEach(bump => { const u = random() * 2 - 1, a = random() * 6.283; bump[0].set(Math.sqrt(1 - u * u) * Math.cos(a), u, Math.sqrt(1 - u * u) * Math.sin(a)); bump[1] = .62 + .34 * random(); });
   const p = new T.Vector3();
   for (let i = 0; i < at.count; i++) {
@@ -211,6 +231,7 @@ vec3 flown(float age, float heavy, float fall, float sail) {
 const grainVertex = `
 ${airborne}
 ${flight}
+${early}
 out vec4 color; out vec2 at;
 void main() {
   gl_Position = vec4(2., 2., 2., 1.);
@@ -218,6 +239,7 @@ void main() {
   float age = clock - start.w, luck = fract(push.w), life = 1.1 + 3.4 * luck * luck;
   if (age <= 0. || age > life || powder <= 0.) return;
   float heavy = .20 + .42 * pow(fract(luck * 7.31), 2.), fall = .30 + 1.7 * heavy, sail = .95 - 1.1 * heavy;
+  if (outside(flown(age, heavy, fall, sail), .5)) return;
   float loose = smoothstep(.05, 1.4, age);
   vec3 stray = swirl(start.xyz * 1.3 + push.xyz * .35 + luck * 2., age) * .24 * loose + swirl(start.xyz * 5. + push.xyz * 1.6 + luck * 9., age * 2.) * .05 * loose;
   vec3 now = flown(age, heavy, fall, sail) + stray, before = flown(max(0., age - shutter), heavy, fall, sail) + stray;
@@ -248,9 +270,37 @@ const grainFragment = `
 in vec4 color; in vec2 at; out vec4 result;
 void main() { float d = dot(at, at); result = color * smoothstep(1., .35, d); }`;
 
+// When a clump lands, in seconds after the throw, and how high the snow is there. Below zero, it never does.
+const landingVertex = `
+in vec4 start, push;
+uniform float clock;
+flat out vec2 rest;
+${reading}
+void main() {
+  gl_PointSize = 1.;
+  gl_Position = vec4((vec2(gl_InstanceID % WIDE, gl_InstanceID / WIDE) + .5) / vec2(WIDE, TALL) * 2. - 1., 0., 1.);
+  rest = vec2(-1., 0.);
+  if (clock - start.w > 240.) return;
+  const vec3 pull = vec3(0., -8.6, 0.);
+  float t = 0.;
+  for (int i = 1; i <= 18; i++) {
+    float next = float(i) * .085;
+    vec3 p = start.xyz + push.xyz * next * .94 + pull * .5 * next * next;
+    if (p.y < snowHeight(p.xz, .01) && (push.y + pull.y * next < 0.)) {
+      float low = t, high = next;
+      for (int j = 0; j < 5; j++) { float mid = (low + high) * .5; vec3 m = start.xyz + push.xyz * mid * .94 + pull * .5 * mid * mid; if (m.y < snowHeight(m.xz, .01)) high = mid; else low = mid; }
+      rest = vec2(high, snowHeight(start.xz + push.xz * high * .94, .01));
+      return;
+    }
+    t = next;
+  }
+}`;
+const landingFragment = 'flat in vec2 rest; out vec4 result; void main() { result = vec4(rest, 0., 1.); }';
+
 const clumpVertex = `
 ${airborne}
 ${flight}
+uniform sampler2D rests;
 out vec3 place, facing; flat out float luck1, wide, flying;
 void main() {
   gl_Position = vec4(2., 2., 2., 1.);
@@ -258,18 +308,9 @@ void main() {
   float age = clock - start.w, luck = fract(push.w), buried = fallen - floor(push.w) / 1000.;
   if (age <= 0. || age > 240. || powder <= 0.) return;
   const vec3 pull = vec3(0., -8.6, 0.);
-  // Find when it comes down, then leave it lying there.
-  float landed = -1., t = 0.;
-  for (int i = 1; i <= 18; i++) {
-    float next = float(i) * .085;
-    vec3 p = start.xyz + push.xyz * next * .94 + pull * .5 * next * next;
-    if (p.y < snowHeight(p.xz, .01) && (push.y + pull.y * next < 0.)) {
-      float low = t, high = next;
-      for (int j = 0; j < 5; j++) { float mid = (low + high) * .5; vec3 m = start.xyz + push.xyz * mid * .94 + pull * .5 * mid * mid; if (m.y < snowHeight(m.xz, .01)) high = mid; else low = mid; }
-      landed = high; break;
-    }
-    t = next;
-  }
+  // Once it has come down, leave it lying there.
+  vec2 rest = texelFetch(rests, ivec2(gl_InstanceID % WIDE, gl_InstanceID / WIDE), 0).xy;
+  float landed = rest.x;
   float fly = landed > 0. ? min(age, landed) : age;
   if (landed < 0. && age > 1.5) return;
   // What drops off a tree comes down in larger lumps than what the ball throws up.
@@ -277,7 +318,7 @@ void main() {
   vec3 middle = start.xyz + push.xyz * fly * .94 + pull * .5 * fly * fly;
   // Right in front of the lens a clump would only be a big blob.
   size *= smoothstep(.2, 2., distance(cameraPosition, middle));
-  if (landed > 0. && age >= landed) middle.y = snowHeight(middle.xz, .01) - size * .15 - buried;
+  if (landed > 0. && age >= landed) middle.y = rest.y - size * .15 - buried;
   if (buried > size * 2.) return;
   float spin = fly * (6. + 16. * fract(luck * 3.1)) + luck * 40.;
   vec3 axis = normalize(vec3(fract(luck * 5.3), fract(luck * 9.7), fract(luck * 2.9)) - .5 + .01);

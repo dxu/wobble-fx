@@ -60,6 +60,7 @@ Read [ground.mjs](docs/snow/ground.mjs) first. Its fragment shader is the whole 
 | [spruce.mjs](docs/world/spruce.mjs), [bough.mjs](docs/world/bough.mjs), [forest.mjs](docs/world/forest.mjs) | The trees close by, their boughs, and the thousands far away |
 | [mountains.mjs](docs/world/mountains.mjs), [erosion.mjs](docs/world/erosion.mjs) | The peaks, and the rivers that carved them |
 | [ball.mjs](docs/world/ball.mjs) | The ball: rolling, sinking and getting dusted |
+| [sight.mjs](docs/sight.mjs), [chances.mjs](docs/snow/chances.mjs) | Leaving out what the camera can't see, and the flakes and grains that don't show |
 | [picture.mjs](docs/picture.mjs) | Lens blur, glow, the star around the sun, and the final colors |
 | [switches.mjs](docs/switches.mjs), [layers.mjs](docs/layers.mjs), [breakdown.mjs](docs/breakdown.mjs) | The ring that spreads a layer, the layers' names, and the tour |
 | [lab.mjs](docs/lab.mjs), [main.mjs](docs/main.mjs), [quality.mjs](docs/quality.mjs) | How the parts connect, the camera and pointer, and the two quality settings |
@@ -80,7 +81,7 @@ The snow is a map seen from above. A sharp map covers the 14 metres around the m
 
 **The forest** is a trick. Eight photographs of the trees close by are taken when the page opens, each with and without snow. Every tree far away is a flat card showing one of them. The photographs keep which way each spot faces, so the sun lights the cards like real trees.
 
-## Making it fast enough for a phone
+## Making it fast
 
 A touch screen starts with the phone setting. Add `?quality=phone` or `?quality=full` to the address to choose for yourself.
 
@@ -94,12 +95,15 @@ A touch screen starts with the phone setting. Add `?quality=phone` or `?quality=
 | Grains blowing along the ground | 200,000 | 22,000 |
 | Width of a cell in the box of air | 5.5 cm | 10 cm |
 | Pixels in the whole picture | up to 2.3 million | up to 0.75 million |
-| Time per frame on an M5 Max, still scene | 11.5 ms | 3.3 ms |
-| With powder in the air | 12.6 ms | 4.0 ms |
-| In a strong wind | 15.3 ms | 4.4 ms |
-| While dragging the sun | 15.2 ms | 5.2 ms |
 
-Those times are medians in Chrome at 1920 × 1080 for Full and 589 × 1274 for Phone, with the graphics chip made to finish every frame. A frame at 60 a second has 16.7 ms, so all of them fit. A phone's graphics chip is several times slower, and no phone has been timed yet. When frames keep coming late, the demo draws fewer pixels by itself.
+Most of the work goes into leaving things out that wouldn't show:
+
+- **Out of sight.** The ground, the mountains, the crystals near the lens and every single bough are listed anew for each picture, and only what the camera may see is drawn. The opening view takes 2.4 million triangles instead of 9.3 million.
+- **Not there yet.** Grains and clumps cost nothing until something throws them, and a light snowfall or a calm wind draws only the flakes and grains it needs.
+- **Already sharp.** The lens blur first finds out how far anything in each block of the picture spreads. Where the picture is nearly sharp, it then looks at a few spots around a pixel instead of 40.
+- **Once is enough.** A slow screen takes several steps of snow for each picture. The light on the snow and the air around the powder are worked out once for all of them.
+
+When frames keep coming late because the graphics chip can't keep up, the demo draws fewer pixels. If that doesn't help, it takes the pixels back.
 
 What helps most at both settings:
 

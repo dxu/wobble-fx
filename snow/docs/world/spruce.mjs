@@ -31,10 +31,15 @@ function placeBoughs(random, {height, reach}, full) {
 }
 
 const motion = `
-in vec4 grow; // height on the trunk, turn, length, how far it dips
-in vec4 base; // foot of the tree, size of the load
-in float dropped; // when its snow slid off, in seconds. Below zero, when it began to pile up again
+in uint bough; // its row in the table of all boughs
+uniform sampler2D boughs;
 uniform float clock, gust;
+vec4 grow; // height on the trunk, turn, length, how far it dips
+vec4 base; // foot of the tree, size of the load
+float dropped; // when its snow slid off, in seconds. Below zero, when it began to pile up again
+void pick() {
+  grow = texelFetch(boughs, ivec2(0, bough), 0); base = texelFetch(boughs, ivec2(1, bough), 0); dropped = texelFetch(boughs, ivec2(2, bough), 0).r;
+}
 ${layerReads}
 out vec3 place, facing;
 out float heavy, piled;
@@ -71,15 +76,16 @@ layout(location = 1) out vec4 surface;
 #endif`;
 
 const KINDS = 6; // how many different boughs there are
+const COARSE = 15; // from this many metres away, the snow on a tree needs only a quarter of its triangles
 
 export class Spruces {
   // `fine` is how many cells wide the snow on a bough is, `full` how many boughs there are,
   // where 1 is plenty.
   constructor(world, trees, ground, {fine, full}) {
     const random = seeded(11);
-    Object.assign(this, {trees, group: new T.Group(), casters: [], stands: [], falling: [], random: seeded(21)});
-    this.uniforms = {...world.uniforms, needles: {value: needleTexture(random)}};
-    const kinds = Array.from({length: KINDS}, () => { const {snow, needles} = genBough(random, fine); return [snow, needles]; });
+    Object.assign(this, {trees, group: new T.Group(), casters: [], falling: [], random: seeded(21)});
+    this.uniforms = {...world.uniforms, needles: {value: needleTexture(random)}, boughs: {value: null}};
+    const kinds = Array.from({length: KINDS}, () => genBough(random, fine)), all = [];
     this.looks = [[this.snowMaterial(), this.snowMaterial('SHADOW'), this.snowMaterial('PICTURE')], [this.needleMaterial(), this.needleMaterial('SHADOW'), this.needleMaterial('PICTURE')]];
     trees.forEach((tree, index) => {
       // Snow has buried the lowest boughs.
@@ -87,38 +93,67 @@ export class Spruces {
       tree.boughs = placeBoughs(random, tree, full);
       // A young tree is as thick as an old one, with less room for it.
       if (tree.height < 5) tree.boughs.push(...placeBoughs(seeded(5), tree, full));
-      const box = new T.Box3(), lists = kinds.map(() => []), room = tree.reach * 1.5 + .5;
-      box.expandByPoint(new T.Vector3(tree.x - room, tree.y - 1, tree.z - room)).expandByPoint(new T.Vector3(tree.x + room, tree.y + tree.height + 1, tree.z + room));
-      for (const one of tree.boughs) { const list = lists[Math.floor(random() * KINDS)]; one.at = list.length; list.push(one); }
-      lists.forEach((list, kind) => {
-        if (!list.length) return;
-        const own = {
-          grow: new T.InstancedBufferAttribute(new Float32Array(list.flatMap(one => [one.y, one.turn, one.long, one.dip])), 4),
-          base: new T.InstancedBufferAttribute(new Float32Array(list.flatMap(one => [tree.x, tree.y, tree.z, one.load])), 4),
-          dropped: new T.InstancedBufferAttribute(new Float32Array(list.length), 1),
-        };
-        list.forEach(one => { one.dropped = own.dropped; });
-        kinds[kind].forEach((shape, part) => {
-          const geometry = new T.InstancedBufferGeometry();
-          geometry.index = shape.index;
-          for (const [name, attribute] of Object.entries({...shape.attributes, ...own})) geometry.setAttribute(name, attribute);
-          geometry.instanceCount = list.length;
-          geometry.boundingSphere = box.getBoundingSphere(new T.Sphere());
-          const made = new T.Mesh(geometry, this.looks[part][0]);
-          made.userData = {tree: index, part};
-          this.group.add(made);
-          this.casters.push([made, this.looks[part][1]]);
-          this.stands.push({made, part, middle: box.getCenter(new T.Vector3())});
-        });
-      });
+      for (const one of tree.boughs) {
+        const {y, turn, long, dip} = one, along = .6 * long * Math.cos(dip);
+        one.kind = Math.floor(random() * KINDS);
+        one.row = all.push(one) - 1;
+        // A ball around all of it, with room to swing.
+        const {reach, tall} = kinds[one.kind];
+        one.room = new T.Sphere(new T.Vector3(tree.x + Math.cos(turn) * along, tree.y + y - .6 * long * Math.sin(dip), tree.z - Math.sin(turn) * along), (reach + .35) * long + .45 * tall + .1);
+      }
+      // The ones on the clearing's side come first, because they hide the ones behind the trunk.
+      tree.inOrder = [...tree.boughs].sort((a, b) => a.room.center.length() - b.room.center.length());
       const trunk = new T.Mesh(new T.CylinderGeometry(.04, 1, 1, 9, 6).translate(0, .5, 0), this.barkMaterial());
       trunk.position.set(tree.x, tree.y - .3, tree.z);
       trunk.scale.set(tree.height * .010 + .02, tree.height * .97 + .3, tree.height * .010 + .02);
       trunk.userData = {tree: index, part: 2};
+      tree.trunk = trunk;
       this.group.add(trunk);
       this.casters.push([trunk, new T.ShaderMaterial({vertexShader: 'void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'void main() { gl_FragColor = vec4(1.); }'})]);
     });
+    // Everything about every bough, one row each. The shaders look it up, so drawing some of the
+    // boughs takes only a list of their rows.
+    this.table = new T.DataTexture(new Float32Array(all.length * 12), 3, all.length, T.RGBAFormat, T.FloatType);
+    for (const tree of trees) for (const {row, y, turn, long, dip, load} of tree.boughs) this.table.image.data.set([y, turn, long, dip, tree.x, tree.y, tree.z, load], row * 12);
+    this.table.needsUpdate = true;
+    this.uniforms.boughs.value = this.table;
+    // For each kind of bough: its snow, the same with fewer triangles, and its needles.
+    this.kinds = kinds.map(({snow, coarse, needles}, kind) => [[snow, 0, 1], [coarse, 0, 1.1], [needles, 1, 1.2]].map(([shape, part, order]) => {
+      const geometry = new T.InstancedBufferGeometry(), most = all.filter(one => one.kind === kind).length;
+      geometry.index = shape.index;
+      for (const [name, attribute] of Object.entries(shape.attributes)) geometry.setAttribute(name, attribute);
+      geometry.setAttribute('bough', new T.InstancedBufferAttribute(new Uint32Array(most), 1).setUsage(T.DynamicDrawUsage));
+      const mesh = new T.Mesh(geometry, this.looks[part][0]);
+      mesh.frustumCulled = false;
+      mesh.renderOrder = order; // snow before needles, so whatever it hides costs nothing
+      mesh.userData = {part};
+      this.group.add(mesh);
+      this.casters.push([mesh, this.looks[part][1]]);
+      return mesh;
+    }));
     this.barkPicture = this.barkMaterial('PICTURE');
+    this.showAll();
+  }
+
+  // List the boughs to draw. Trees close to `eye` come first, because they hide the ones behind them.
+  list(shows, eye = null) {
+    const away = eye ? new Map(this.trees.map(tree => [tree, Math.hypot(tree.x - eye.x, tree.z - eye.z)])) : null, trees = eye ? [...this.trees].sort((a, b) => away.get(a) - away.get(b)) : this.trees;
+    for (const mesh of this.kinds.flat()) mesh.geometry.instanceCount = 0;
+    for (const tree of trees) for (const one of tree.inOrder) {
+      if (!shows(tree, one)) continue;
+      const [snow, coarse, needles] = this.kinds[one.kind];
+      for (const {geometry} of [eye && away.get(tree) > COARSE ? coarse : snow, needles]) geometry.attributes.bough.array[geometry.instanceCount++] = one.row;
+    }
+    for (const mesh of this.kinds.flat()) { mesh.visible = mesh.geometry.instanceCount > 0; mesh.geometry.attributes.bough.needsUpdate = true; }
+  }
+  // Only what the camera may see.
+  look(view, eye) {
+    this.list((tree, one) => view.intersectsSphere(one.room), eye);
+    for (const {trunk} of this.trees) trunk.visible = view.intersectsObject(trunk);
+  }
+  showAll() {
+    this.list(() => true);
+    for (const {trunk} of this.trees) trunk.visible = true;
   }
 
   // Do something with the trees while they show what they're made of.
@@ -130,10 +165,11 @@ export class Spruces {
   }
   // Draw one tree from the side into a picture of what it's made of.
   photograph(renderer, index, camera, target) {
-    for (const child of this.group.children) child.visible = child.userData.tree === index;
+    this.list(tree => tree === this.trees[index]);
+    this.trees.forEach(({trunk}, i) => { trunk.visible = i === index; });
     renderer.setRenderTarget(target);
     this.inPicture(group => renderer.render(group, camera));
-    for (const child of this.group.children) child.visible = true;
+    this.showAll();
   }
 
   // A knock shakes the snow off in a handful of falls. The top lets go first, and what
@@ -160,8 +196,10 @@ export class Spruces {
   load(tree, slowly = false) {
     tree.unloaded = false;
     this.falling = this.falling.filter(drop => drop.tree !== tree);
-    for (const one of tree.boughs) { one.dropped.array[one.at] = slowly ? -this.uniforms.clock.value : 0; one.dropped.needsUpdate = true; }
+    for (const one of tree.boughs) this.drop(one, slowly ? -this.uniforms.clock.value : 0);
   }
+  // Write down when a bough lost its snow.
+  drop({row}, when) { this.table.image.data[row * 12 + 8] = when; this.table.needsUpdate = true; }
   // Pile snow back on whichever trees lost it. Returns whether any did.
   reload() {
     const bare = this.trees.filter(tree => tree.unloaded);
@@ -174,13 +212,10 @@ export class Spruces {
     const now = this.uniforms.clock.value;
     while (this.falling.length && this.falling[0].when <= now) {
       const {tree, one} = this.falling.shift();
-      one.dropped.array[one.at] = now;
-      one.dropped.needsUpdate = true;
+      this.drop(one, now);
       fall(tree, one, this.random);
     }
   }
-  // Near trees first, and snow before needles, so whatever they hide costs nothing.
-  sort(eye) { for (const {made, part, middle} of this.stands) made.renderOrder = 1 + middle.distanceTo(eye) / 100 + part * .001; }
   get busy() { return this.falling.length > 0; }
 
   snowMaterial(use = 'COLOR') {
@@ -190,6 +225,7 @@ export class Spruces {
         out float depth, along;
         ${motion}
         void main() {
+          pick();
           float loaded, unused; vec3 p = position, n = normal;
           // Measure the swing first, because it decides how much snow is left.
           bend(vec3(0.), loaded);
@@ -247,6 +283,7 @@ export class Spruces {
         out vec2 strip; out float lit; flat out float own;
         ${motion}
         void main() {
+          pick();
           float loaded;
           vec3 p = stand(bend(position * vec3(grow.z, grow.z * .45 + .45, grow.z), loaded));
           facing = stand(bend(normal, loaded));

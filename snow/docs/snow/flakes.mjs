@@ -1,14 +1,18 @@
 import * as T from 'three';
 import {airborne} from './airborne.mjs';
+import {byChance} from './chances.mjs';
+import {early} from '../lens.mjs';
 
 // Falling snow. The flakes fill three boxes around the lens, each wider and sparser than
 // the last. A flake that leaves one side of its box comes back in on the other.
 export class Flakes {
   constructor(world, count) {
+    this.world = world;
+    this.chances = byChance(count, 77, 6);
     const quad = new T.InstancedBufferGeometry();
     quad.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0], 3));
     quad.setIndex([0, 1, 2, 2, 1, 3]);
-    quad.instanceCount = count;
+    quad.setAttribute('number', this.chances.numbers);
     this.mesh = new T.Mesh(quad, new T.ShaderMaterial({
       glslVersion: T.GLSL3, transparent: true, depthTest: false, depthWrite: false, premultipliedAlpha: true,
       uniforms: {...world.uniforms, snowfall: world.snowfall}, vertexShader, fragmentShader,
@@ -16,15 +20,22 @@ export class Flakes {
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 6;
   }
+  look() {
+    const {world: {switches, snowfall}, chances, mesh} = this, {x: was, y: is} = switches.layers.flakes.value;
+    mesh.visible = was + is > 0;
+    mesh.geometry.instanceCount = chances.upTo(snowfall.value);
+  }
 }
 
 const vertexShader = `
 ${airborne}
+${early}
+in uint number;
 uniform float snowfall, shutter;
 out vec4 color; out vec2 at; flat out float disc, offset, longer;
 void main() {
   gl_Position = vec4(2., 2., 2., 1.);
-  uint seed = scramble(uint(gl_InstanceID) + 77u);
+  uint seed = scramble(number + 77u);
   float pick = random(seed);
   // Few flakes near the lens, many far away. Together they give the air its depth.
   float wide = pick < .055 ? 2.6 : pick < .30 ? 7. : 20.;
@@ -43,6 +54,7 @@ void main() {
   moved += reach * vec3(sin(clock * beat + start), .3 * sin(clock * beat * 2. + start), cos(clock * beat * .83 + start * 2.));
   vec3 corner = cameraPosition - box * vec3(.5, .42, .5);
   vec3 p = corner + mod(home + moved - corner, box);
+  if (outside(p, .3)) return;
   p += swirl(p * .55, clock) * .16;
   float far = distance(cameraPosition, p);
   // Right in front of the lens a flake would only be a big white blob.

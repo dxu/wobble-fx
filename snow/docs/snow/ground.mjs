@@ -6,40 +6,64 @@ import {noise} from '../noise.mjs';
 import {ribbons} from './stream.mjs';
 import {wind} from './drifts.mjs';
 import {pastCloud} from '../powder/cloud.mjs';
+import {genPiece, mayShow, strips} from '../sight.mjs';
 
 // The ground is a set of square grids around the camera. Each one reaches twice as
 // far as the last with cells twice as wide, so detail goes where the eye is. These are the
 // geometry clipmaps of Frank Losasso and Hugues Hoppe (2004).
+const PIECES = 8; // each grid is cut into this many pieces each way
+
 function genGrids(across, levels) {
-  const half = across / 2, positions = [], triangles = [];
-  const add = level => {
+  const half = across / 2, wide = across / PIECES, positions = [], triangles = [], pieces = [];
+  for (let level = 0; level < levels; level++) {
     const first = positions.length / 3, hole = level ? half / 2 - 2 : -1;
     for (let y = -half; y <= half; y++) for (let x = -half; x <= half; x++) positions.push(x, y, level);
-    for (let y = -half; y < half; y++) for (let x = -half; x < half; x++) {
-      if (x >= -hole && x < hole && y >= -hole && y < hole) continue;
-      const a = first + (y + half) * (across + 1) + x + half, b = a + 1, c = a + across + 1, d = c + 1;
-      if ((x + y) & 1) triangles.push(a, c, b, b, c, d); else triangles.push(a, c, d, a, d, b);
+    for (let j = 0; j < PIECES; j++) for (let i = 0; i < PIECES; i++) {
+      const left = i * wide - half, top = j * wide - half, start = triangles.length;
+      strips(wide, wide, (column, row) => {
+        const x = left + column, y = top + row;
+        if (x >= -hole && x < hole && y >= -hole && y < hole) return;
+        const a = first + (y + half) * (across + 1) + x + half, b = a + 1, c = a + across + 1, d = c + 1;
+        if ((x + y) & 1) triangles.push(a, c, b, b, c, d); else triangles.push(a, c, d, a, d, b);
+      });
+      if (triangles.length > start) pieces.push({level, left, top, wide, start, count: triangles.length - start});
     }
-  };
-  for (let level = 0; level < levels; level++) add(level);
+  }
   const geometry = new T.BufferGeometry();
   geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
   geometry.setIndex(triangles);
-  return geometry;
+  return {geometry, pieces};
 }
 
 export class Ground {
   constructor(world, {across, cell, levels}) {
     this.focus = {value: new T.Vector2()};
-    this.mesh = new T.Mesh(genGrids(across, levels), new T.ShaderMaterial({
+    this.reach = world.uniforms.farArea.value.z / 2; // the maps of the snow end here, and so does the ground
+    this.cell = cell;
+    this.group = new T.Group();
+    const {geometry, pieces} = genGrids(across, levels), material = new T.ShaderMaterial({
       uniforms: {...world.uniforms, focus: this.focus, cell: {value: cell}}, defines: {HALF: (across / 2).toFixed(1), SMALL: tileSize.toFixed(3), LARGE: (tileSize * 2.7).toFixed(3)},
       glslVersion: T.GLSL3, vertexShader, fragmentShader,
-    }));
-    this.mesh.frustumCulled = false;
-    this.mesh.renderOrder = 2; // after the trees close by, which hide some of it
+    });
+    this.pieces = pieces.map(piece => {
+      const mesh = genPiece(geometry, material, piece.start, piece.count);
+      mesh.renderOrder = 2; // after the trees close by, which hide some of it
+      this.group.add(mesh);
+      return {...piece, mesh, corners: Array.from({length: 8}, () => new T.Vector3())};
+    });
   }
-  follow(camera, target) {
-    this.focus.value.set(camera.position.x, camera.position.z).lerp(new T.Vector2(target.x, target.z), .62);
+  follow(camera, target) { this.focus.value.set(camera.position.x, camera.position.z).lerp(new T.Vector2(target.x, target.z), .62); }
+  look(view) {
+    const {focus: {value: focus}, reach, cell} = this;
+    for (const {level, left, top, wide, mesh, corners} of this.pieces) {
+      // Where the vertex shader below puts this piece. Its corners may slide by a cell or so.
+      const gap = cell * 2 ** level, middle = at => Math.floor(at / (gap * 2) + .5) * 2;
+      const west = (left + middle(focus.x) - 2) * gap, north = (top + middle(focus.y) - 2) * gap, east = west + (wide + 4) * gap, south = north + (wide + 4) * gap;
+      // The clearing is nearly level, and the land around it is not.
+      const level1 = Math.max(-west, -north, east, south) < 8, low = level1 ? -1.5 : -12, high = level1 ? 2.5 : 10;
+      corners.forEach((corner, i) => corner.set(i & 1 ? east : west, i & 2 ? high : low, i & 4 ? south : north));
+      mesh.visible = west < reach && north < reach && east > -reach && south > -reach && mayShow(view, corners);
+    }
   }
 }
 
