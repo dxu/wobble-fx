@@ -1,31 +1,37 @@
 # wobble FX
 
-Interactive breakdowns of game effects, by [@wobsobby](https://x.com/wobsobby). Each lab takes one effect apart in a scene you can play with. The source is here for you and your agents to use.
+Interactive breakdowns of how games look and how they work, by [@wobsobby](https://x.com/wobsobby). Each lab takes one thing apart in a scene you can play with. The source is here for you and your agents to use.
 
 These are all free. If one of them helped you, **please consider [sponsoring me](https://github.com/sponsors/dxu)** so I can make the next one!
 
 <!-- labs -->
+
+## How games look
+
+Breaking down the visuals.
+
 <table>
 <tr>
-<td width="340"><a href="https://dxu.github.io/wobble-fx/realistic-water/"><img src="realistic-water/cover.jpg" width="320" alt="Realistic water"></a></td>
-<td><b><a href="realistic-water">Realistic water</a></b><br>A flat blue surface becomes a forest pond<br><br><a href="https://x.com/wobsobby/status/2135856472932368562">Video</a> · <a href="https://dxu.github.io/wobble-fx/realistic-water/">Demo</a> · <a href="realistic-water">Source</a></td>
+<td width="340"><a href="https://dxu.github.io/wobble-fx/realistic-water/"><img src="how-games-look/realistic-water/cover.jpg" width="320" alt="Realistic water"></a></td>
+<td><b><a href="how-games-look/realistic-water">Realistic water</a></b><br>A flat blue surface becomes a forest pond<br><br><a href="https://x.com/wobsobby/status/2135856472932368562">Video</a> · <a href="https://dxu.github.io/wobble-fx/realistic-water/">Demo</a> · <a href="how-games-look/realistic-water">Source</a></td>
 </tr>
 <tr>
-<td width="340"><a href="https://dxu.github.io/wobble-fx/fireworks/"><img src="fireworks/cover.jpg" width="320" alt="Fireworks"></a></td>
-<td><b><a href="fireworks">Fireworks</a></b><br>White dots become fireworks that light up the Golden Gate Bridge<br><br><a href="https://x.com/wobsobby/status/2138032689106313654">Video</a> · <a href="https://dxu.github.io/wobble-fx/fireworks/">Demo</a> · <a href="fireworks">Source</a></td>
+<td width="340"><a href="https://dxu.github.io/wobble-fx/fireworks/"><img src="how-games-look/fireworks/cover.jpg" width="320" alt="Fireworks"></a></td>
+<td><b><a href="how-games-look/fireworks">Fireworks</a></b><br>White dots become fireworks that light up the Golden Gate Bridge<br><br><a href="https://x.com/wobsobby/status/2138032689106313654">Video</a> · <a href="https://dxu.github.io/wobble-fx/fireworks/">Demo</a> · <a href="how-games-look/fireworks">Source</a></td>
 </tr>
 <tr>
-<td width="340"><a href="https://dxu.github.io/wobble-fx/snow/"><img src="snow/cover.jpg" width="320" alt="Snow"></a></td>
-<td><b><a href="snow">Snow</a></b><br>A white floor becomes powder that sparkles and holds tracks<br><br><a href="https://x.com/wobsobby/status/2137306964044697632">Video</a> · <a href="https://dxu.github.io/wobble-fx/snow/">Demo</a> · <a href="snow">Source</a></td>
+<td width="340"><a href="https://dxu.github.io/wobble-fx/snow/"><img src="how-games-look/snow/cover.jpg" width="320" alt="Snow"></a></td>
+<td><b><a href="how-games-look/snow">Snow</a></b><br>A white floor becomes powder that sparkles and holds tracks<br><br><a href="https://x.com/wobsobby/status/2137306964044697632">Video</a> · <a href="https://dxu.github.io/wobble-fx/snow/">Demo</a> · <a href="how-games-look/snow">Source</a></td>
 </tr>
 <tr>
-<td width="340"><a href="https://dxu.github.io/wobble-fx/stylized-water/"><img src="stylized-water/cover.jpg" width="320" alt="Stylized water"></a></td>
-<td><b><a href="stylized-water">Stylized water</a></b><br>One water shader becomes nine looks, from a woodblock print to lava<br><br><a href="https://x.com/wobsobby/status/2136602682790215971">Video</a> · <a href="https://dxu.github.io/wobble-fx/stylized-water/">Demo</a> · <a href="stylized-water">Source</a></td>
+<td width="340"><a href="https://dxu.github.io/wobble-fx/stylized-water/"><img src="how-games-look/stylized-water/cover.jpg" width="320" alt="Stylized water"></a></td>
+<td><b><a href="how-games-look/stylized-water">Stylized water</a></b><br>One water shader becomes nine looks, from a woodblock print to lava<br><br><a href="https://x.com/wobsobby/status/2136602682790215971">Video</a> · <a href="https://dxu.github.io/wobble-fx/stylized-water/">Demo</a> · <a href="how-games-look/stylized-water">Source</a></td>
 </tr>
 </table>
+
 <!-- /labs -->
 
-This repo used to be called `water-shader-lab`. That lab is now [realistic-water](realistic-water).
+This repo used to be called `water-shader-lab`. That lab is now [realistic-water](how-games-look/realistic-water).
 
 ## Run a lab on your computer
 
@@ -34,14 +40,14 @@ You need Git, Python 3 and a browser with WebGL 2. There is nothing to build or 
 ```sh
 git clone --depth 1 https://github.com/dxu/wobble-fx.git
 cd wobble-fx
-python3 -m http.server 8000 --bind 127.0.0.1 --directory realistic-water/docs
+python3 -m http.server 8000 --bind 127.0.0.1 --directory how-games-look/realistic-water/docs
 ```
 
-Then open [127.0.0.1:8000](http://127.0.0.1:8000/). For another lab, put its folder name in place of `realistic-water`.
+Then open [127.0.0.1:8000](http://127.0.0.1:8000/). For another lab, put its folder in place of `how-games-look/realistic-water`.
 
 ## Find your way around
 
-Each folder is one lab and works by itself, so you can copy one out and leave the rest.
+The labs are grouped by series, such as `how-games-look`. Inside a series, each folder is one lab and works by itself, so you can copy one out and leave the rest.
 
 - `README.md` explains the effect, says which file to read first, and credits the work it builds on.
 - `docs/` is the demo, in plain JavaScript and GLSL shaders with [Three.js](https://threejs.org/).

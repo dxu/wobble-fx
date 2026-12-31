@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <title>Realistic water · A shader breakdown by wobsobby</title>
+  <title>Stylized water · A shader breakdown by wobsobby</title>
   <meta name="theme-color" content="#062622">
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="./style.css">
@@ -11,7 +11,7 @@
 </head>
 <body>
   <main>
-    <canvas tabindex="0" aria-label="Forest pond. Drag to orbit, scroll or pinch to zoom, tap to splash or drag the ball. Arrow keys orbit. Space splashes."></canvas>
+    <canvas tabindex="0" aria-label="Pond. Drag to orbit, scroll or pinch to zoom, tap to splash or drag the ball. Arrow keys orbit. Space splashes."></canvas>
     <div id="status" role="status">Loading the pond</div>
     <div id="interface">
       <header>
@@ -23,7 +23,7 @@
                 <path d="M15 7a8 8 0 0 1 15 3" stroke="#ffd393"/>
               </g>
             </svg>
-            <h1>Realistic water</h1>
+            <h1>Stylized water</h1>
           </div>
           <p id="description">Drag to orbit · Tap to splash · Drag the ball</p>
         </div>
@@ -32,19 +32,29 @@
           <span>Play breakdown</span>
         </button>
       </header>
-      <aside aria-label="Water layers">
+      <aside aria-label="Water controls">
         <div id="panel-head">
           <button id="expand" aria-expanded="false" aria-controls="layers">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></svg>
-            Layers
+            Controls
             <svg id="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
           </button>
           <button id="all">Hide all</button>
         </div>
-        <div id="layers" inert><div id="rows"></div></div>
+        <div id="layers" inert>
+          <div id="sheet">
+            <div id="tabs" role="tablist" aria-label="Controls">
+              <button role="tab" id="settings-tab" aria-controls="settings">Settings</button>
+              <button role="tab" id="rows-tab" aria-controls="rows">Layers</button>
+            </div>
+            <div id="settings" role="tabpanel" aria-labelledby="settings-tab"></div>
+            <div id="rows" role="tabpanel" aria-labelledby="rows-tab"></div>
+          </div>
+        </div>
       </aside>
+      <div id="looks" role="group" aria-label="Water looks"></div>
       <footer>
-        <a href="https://x.com/wobsobby" target="_blank" rel="noopener noreferrer" aria-label="wobsobby">
+        <a href="https://x.com/wobsobby" target="_blank" rel="noopener noreferrer" aria-label="wobsobby on X">
           <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.9 2H22l-6.8 7.8L23.2 22h-6.3L12 14.6 5.5 22H2.4l8.2-9.4L2.8 2h6.5l4.4 6.7L18.9 2ZM17.8 20h1.7L8.4 4H6.6l11.2 16Z"/></svg>
           <span>wobsobby</span>
         </a>
@@ -53,7 +63,7 @@
           <button aria-pressed="false">Orbit</button>
           <button aria-pressed="false">Overhead</button>
         </nav>
-        <a href="https://github.com/dxu/wobble-fx/tree/main/realistic-water" target="_blank" rel="noopener noreferrer" aria-label="Source on GitHub">
+        <a href="https://github.com/dxu/wobble-fx/tree/main/how-games-look/stylized-water" target="_blank" rel="noopener noreferrer" aria-label="Source on GitHub">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 6-6 6 6 6m8-12 6 6-6 6m-3-15-3 18"/></svg>
           <span>Source</span>
         </a>
