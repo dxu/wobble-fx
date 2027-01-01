@@ -1,4 +1,4 @@
-# Serves each lab's docs folder at https://dxu.github.io/wobble-fx/<lab>/.
+# Serves each lab's docs folder at https://dxu.github.io/wobble-fx/<lab>/, without the folder it's grouped in.
 name: Publish the demos
 on:
   push:
@@ -22,7 +22,7 @@ jobs:
         run: |
           mkdir site
           cp index.html site/
-          for demo in */docs; do cp -R "$demo" "site/${demo%/docs}"; done
+          for lab in how-*-work/*/; do cp -R "${lab}docs" "site/$(basename "$lab")"; done
           du -sh site site/*/
       - uses: actions/upload-pages-artifact@v5
         with:
