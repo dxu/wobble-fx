@@ -22,7 +22,7 @@ jobs:
         run: |
           mkdir site
           cp index.html site/
-          for lab in how-games-*/*/; do cp -R "${lab}docs" "site/$(basename "$lab")"; done
+          for lab in how-*-work/*/; do cp -R "${lab}docs" "site/$(basename "$lab")"; done
           du -sh site site/*/
       - uses: actions/upload-pages-artifact@v5
         with:
