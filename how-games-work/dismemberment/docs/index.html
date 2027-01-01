@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Zombie orange · A breakdown by wobsobby</title>
+  <meta name="description" content="Shoot him, slice him and put him back together. An interactive Three.js breakdown of how games make enemies come apart wherever you hit them.">
+  <meta name="theme-color" content="#0b1c14">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='18' r='13' fill='%23ff7410'/><path d='M16 6q2-6 11-5-2 7-11 5' fill='%234d8b22'/></svg>">
+  <link rel="stylesheet" href="./style.css">
+  <script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/addons/"}}</script>
+</head>
+<body>
+  <main>
+    <canvas tabindex="0" aria-label="A zombie orange walks through a forest clearing. Tap him to shoot, hold to keep firing, swipe across him to slice, drag to look around him, and scroll or pinch to zoom. The arrow keys look around, plus and minus zoom, Space shoots, S slices and R puts him back together."></canvas>
+    <div id="blade" aria-hidden="true"></div>
+    <div id="status" role="status">Growing an orange</div>
+    <div id="interface">
+      <header>
+        <div id="caption" aria-live="polite" aria-atomic="true">
+          <div class="heading">
+            <svg id="mark" aria-hidden="true" viewBox="0 0 24 24"><path/></svg>
+            <h1></h1>
+          </div>
+          <p id="description"></p>
+        </div>
+        <div id="actions">
+          <button type="button" id="play">
+            <svg aria-hidden="true" viewBox="0 0 20 20"><path id="play-icon"/></svg>
+            <span>Play breakdown</span>
+          </button>
+          <button type="button" id="back" disabled>
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.500-5.800M3.500 3.500V8H8"/></svg>
+            <span>Put him back</span>
+          </button>
+        </div>
+      </header>
+      <aside aria-label="Layers">
+        <div id="panel-head">
+          <button type="button" id="expand" aria-expanded="false" aria-controls="layers">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></svg>
+            Layers
+            <svg id="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+          <button type="button" id="all">Hide all</button>
+        </div>
+        <div id="layers" inert><div id="rows"></div></div>
+      </aside>
+      <footer>
+        <a href="https://x.com/wobsobby" target="_blank" rel="noopener noreferrer" aria-label="wobsobby on X">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.9 2H22l-6.8 7.8L23.2 22h-6.300L12 14.600 5.500 22H2.400l8.200-9.400L2.800 2h6.500l4.400 6.700L18.900 2ZM17.800 20h1.700L8.400 4H6.600l11.200 16Z"/></svg>
+          <span>wobsobby</span>
+        </a>
+        <div id="controls">
+          <div class="group" role="group" aria-label="Ways to look at him">
+            <button type="button" id="slow" aria-pressed="false" title="Slows him and every ball down">Slow motion</button>
+            <button type="button" id="xray" aria-pressed="false" title="Draws what players never see">X-ray</button>
+            <button type="button" id="peel" title="Takes his peel off in one long ribbon">Peel</button>
+          </div>
+          <nav class="group" aria-label="Camera views">
+            <button type="button" data-view="front">Front</button>
+            <button type="button" data-view="orbit">Orbit</button>
+            <button type="button" data-view="overhead">Overhead</button>
+          </nav>
+        </div>
+        <a href="https://github.com/dxu/wobble-fx/tree/main/how-games-work/dismemberment" target="_blank" rel="noopener noreferrer" aria-label="Source on GitHub">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 6-6 6 6 6m8-12 6 6-6 6m-3-15-3 18"/></svg>
+          <span>Source</span>
+        </a>
+      </footer>
+    </div>
+  </main>
+  <script type="module">
+    const status = document.querySelector('#status');
+    function fail(why) {
+      status.textContent = why;
+      status.classList.add('failed');
+    }
+    if (!HTMLScriptElement.supports?.('importmap') || !window.DecompressionStream) fail('He needs a newer browser. On an iPhone or iPad, that means iOS 16.4 or later.');
+    else import('./main.mjs').then(() => history.replaceState(null, ''), error => {
+      console.error(error);
+      if (status.classList.contains('failed')) return;
+      // Small local servers drop files when a page asks for many at once, and Safari sometimes takes WebGL away at once. Give it a moment, then
+      // ask again.
+      const tries = history.state?.tries ?? 0,
+        stuck = error.message === 'WebGL is stuck';
+      if (tries < (stuck ? 3 : 5) && (stuck || !error.message?.includes('WebGL'))) {
+        history.replaceState({tries: tries + 1}, '');
+        setTimeout(() => location.reload(), stuck ? 1500 : 400 * (tries + 1));
+        return;
+      }
+      fail(stuck ? 'This browser lost its connection to the graphics chip. Please close it completely and open this page again, or try a private tab.' : 'He needs a browser with WebGL 2 that can draw into floating-point textures, and a web server. Please try another browser or device.');
+    });
+  </script>
+</body>
+</html>
