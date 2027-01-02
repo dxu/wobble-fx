@@ -5,7 +5,7 @@ import {wedges} from './forest.mjs';
 
 // Old trees around the clearing. Trunks are scans, bent to a grown curve. Branches,
 // twigs and folded leaves are built here. The same trees stood around the pond in
-// the water breakdown: https://github.com/dxu/wobble-fx/tree/main/how-graphics-work/realistic-water
+// the water breakdown: https://github.com/dxu/wobble-fx/tree/main/make-it-pretty/realistic-water
 
 const turn = Math.PI * 2;
 const vector = (x, y, z) => new T.Vector3(x, y, z);

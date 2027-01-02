@@ -152,7 +152,7 @@ How real snow behaves:
 
 ## Credits
 
-[Three.js and its orbit controls](docs/vendor/THREE-LICENSE.txt) are bundled under the MIT license. The striped ball comes from [Realistic water](https://github.com/dxu/wobble-fx/tree/main/how-graphics-work/realistic-water).
+[Three.js and its orbit controls](docs/vendor/THREE-LICENSE.txt) are bundled under the MIT license. The striped ball comes from [Realistic water](https://github.com/dxu/wobble-fx/tree/main/make-it-pretty/realistic-water).
 
 Some short formulas come from other people. Each is also named in a comment where it's used.
 
