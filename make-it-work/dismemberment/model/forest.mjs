@@ -1,5 +1,5 @@
 // Makes the forest the page loads: node forest.mjs WATER_LAB
-// WATER_LAB is the folder of https://github.com/dxu/wobble-fx/tree/main/how-graphics-work/realistic-water. It has the same scans, packed
+// WATER_LAB is the folder of https://github.com/dxu/wobble-fx/tree/main/make-it-pretty/realistic-water. It has the same scans, packed
 // with meshoptimizer and saved as WebP from the originals. This takes over the ones we use, and halves the pictures that are finer
 // than anyone can see here. Needs Google Chrome and a playwright-core package.
 import {copyFileSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync} from 'node:fs';

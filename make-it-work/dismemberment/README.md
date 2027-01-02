@@ -4,7 +4,7 @@
 
 **[Open the demo](https://dxu.github.io/wobble-fx/dismemberment/)**
 
-**How games work: destructible enemies.** This lab shows how games make an enemy come apart wherever you hit it, and how to build that yourself. Our volunteer is a zombie orange. Shoot him, slice him, and put him back together. He's built from fourteen layers, and you can switch each one off to see what it does.
+**Make it work: destructible enemies.** This lab shows how games make an enemy come apart wherever you hit it, and how to build that yourself. Our volunteer is a zombie orange. Shoot him, slice him, and put him back together. He's built from fourteen layers, and you can switch each one off to see what it does.
 
 He is made in code, from the pores in his peel to the juice sacs in his pulp. The clearing around him is made of scans. The page downloads about 30 MB, most of it those scans.
 
@@ -145,7 +145,7 @@ The methods behind this one:
 
 ## Credits
 
-He, his insides, the knife and all of the juice are made in code. The striped ball comes from [Realistic water](https://github.com/dxu/wobble-fx/tree/main/how-graphics-work/realistic-water).
+He, his insides, the knife and all of the juice are made in code. The striped ball comes from [Realistic water](https://github.com/dxu/wobble-fx/tree/main/make-it-pretty/realistic-water).
 
 | Borrowed | From | License |
 | --- | --- | --- |
@@ -164,7 +164,7 @@ He, his insides, the knife and all of the juice are made in code. The striped ba
 | Random numbers in the scripts | [Mulberry32](https://gist.github.com/tommyettinger/46a874533244883189143505d203312c) by Tommy Ettinger | Public domain |
 | The layers, arrow and code icons | [Feather](https://feathericons.com/) by Cole Bemis | [MIT](docs/vendor/FEATHER-LICENSE.txt) |
 
-The scans were simplified and packed with [meshoptimizer](https://github.com/zeux/meshoptimizer) by Arseny Kapoulkine for [Realistic water](https://github.com/dxu/wobble-fx/tree/main/how-graphics-work/realistic-water), and the page unpacks them with its decoder ([MIT](docs/vendor/MESHOPT-LICENSE.txt)). The code that grows the trees comes from that lab, too.
+The scans were simplified and packed with [meshoptimizer](https://github.com/zeux/meshoptimizer) by Arseny Kapoulkine for [Realistic water](https://github.com/dxu/wobble-fx/tree/main/make-it-pretty/realistic-water), and the page unpacks them with its decoder ([MIT](docs/vendor/MESHOPT-LICENSE.txt)). The code that grows the trees comes from that lab, too.
 
 ## License
 

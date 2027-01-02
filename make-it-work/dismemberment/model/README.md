@@ -12,7 +12,7 @@ This code makes everything in [docs/data](../docs/data). [shape.hpp](shape.hpp) 
 | [paint.cpp](paint.cpp), [png.hpp](png.hpp) | Paints his peel, and works out how it tilts and how open each spot is |
 | [volume.cpp](volume.cpp) | How deep every point lies under the peel, as a small 3D picture |
 | [pack.mjs](pack.mjs) | Makes the files that the page loads |
-| [forest.mjs](forest.mjs) | Makes the forest in [docs/assets](../docs/assets) from the packed scans in [Realistic water](https://github.com/dxu/wobble-fx/tree/main/how-graphics-work/realistic-water) |
+| [forest.mjs](forest.mjs) | Makes the forest in [docs/assets](../docs/assets) from the packed scans in [Realistic water](https://github.com/dxu/wobble-fx/tree/main/make-it-pretty/realistic-water) |
 | [small.mjs](small.mjs) | Makes the smaller pictures for phones from the ones in [docs](../docs) |
 | [walk/](walk) | His walk: gets the recording, and joins its straightest stretches into a loop |
 
