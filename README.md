@@ -36,7 +36,7 @@ Breaking down the mechanics, the implementation details and other tricks.
 <table>
 <tr>
 <td width="340"><a href="https://dxu.github.io/wobble-fx/dismemberment/"><img src="how-games-work/dismemberment/cover.jpg" width="320" alt="Zombie orange"></a></td>
-<td><b><a href="how-games-work/dismemberment">Zombie orange</a></b><br>A zombie orange that comes apart where you shoot it<br><br><a href="https://dxu.github.io/wobble-fx/dismemberment/">Demo</a> · <a href="how-games-work/dismemberment">Source</a></td>
+<td><b><a href="how-games-work/dismemberment">Zombie orange</a></b><br>A zombie orange that comes apart where you shoot it<br><br><a href="https://x.com/wobsobby/status/2139121681646153998">Video</a> · <a href="https://dxu.github.io/wobble-fx/dismemberment/">Demo</a> · <a href="how-games-work/dismemberment">Source</a></td>
 </tr>
 </table>
 
